@@ -157,7 +157,8 @@ describe('the app dock', () => {
       }
     }
     expect(en.nav.dock.mistakes).toBe('Mistakes')
-    expect(en.nav.dock.aiTutor).toBe('Tutor')
+    expect(en.nav.dock.aiTutor).toBe('Xiaotuan')
+    expect(zh.nav.dock.aiTutor).toBe('小团')
     // the tab label is shorter than the sidebar's, which is the whole point
     expect(en.nav.dock.mistakes.length).toBeLessThan(en.nav.mistakes.length)
     expect(en.nav.dock.aiTutor.length).toBeLessThan(en.nav.aiTutor.length)

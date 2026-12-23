@@ -11,5 +11,6 @@ import jakarta.validation.constraints.Min;
 public record UpdatePreferencesRequest(
         String theme,
         String locale,
-        @Min(1) @Max(1440) Integer dailyGoalMinutes) {
+        @Min(1) @Max(1440) Integer dailyGoalMinutes,
+        String xiaotuanColor) {
 }

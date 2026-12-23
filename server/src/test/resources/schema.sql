@@ -239,6 +239,7 @@ CREATE TABLE user_preferences
     theme              VARCHAR(16) NOT NULL DEFAULT 'system',
     locale             VARCHAR(16) NOT NULL DEFAULT 'zh-CN',
     daily_goal_minutes INT         NOT NULL DEFAULT 480,
+    xiaotuan_color     VARCHAR(16) NOT NULL DEFAULT 'pink',
     created_at         DATETIME    NOT NULL,
     updated_at         DATETIME    NOT NULL,
     deleted            TINYINT     NOT NULL DEFAULT 0,

@@ -4,20 +4,8 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 
 /**
- * Environment guard (Phase B3 — `environment.md`, `constitution.md` §9; the
- * Login rework round 3 replaced the reveal wake with the refraction wake; the
- * 2026-10-21 pass made the sign-in room a daylight room; the 2026-10-23 pass
- * gave phone-shaped stages the crown and brought the welcome hero into the
- * same room).
- *
- * Environment is not Material. The Login stage is composed as wallpaper (one
- * supplied photograph, cover-fit) → refraction wake → glass → content; it is a
- * daylight room, so it has no atmosphere and no ambient pools, and it declares
- * a light backdrop. None of its environment layers is glass, none costs a
- * budget instance, the retired 576px spotlight and its black shroud stay
- * retired, the wake owns no cursor of its own and adds no light, and the
- * welcome hero stands in the same daylight room — never a white frosted veil
- * with a second spotlight. The dusk lotus room is retired.
+ * Login uses one theme-specific image beneath the refraction canvas and
+ * glass controls. The welcome hero keeps its separate daylight artwork.
  */
 const SRC = fileURLToPath(new URL('../../..', import.meta.url))
 const read = (path: string) => readFileSync(join(SRC, path), 'utf8')
@@ -47,12 +35,12 @@ describe('the Login stage is a layered environment', () => {
   const login = read(LOGIN)
   const markup = template(login)
 
-  it('has a wallpaper (one supplied picture) and a wake — a daylight room, with no atmosphere or ambient pools', () => {
+  it('switches the single wallpaper under the wake with the resolved theme', () => {
     expect(markup).toContain('class="stage-wallpaper"')
     expect(markup).toContain('<RefractionField')
-    // one picture: the WebP a browser downloads, the PNG as supplied behind it
-    expect(markup).toContain('<source type="image/webp" :srcset="wallpaperWebp" />')
-    expect(markup.match(/:src="wallpaperPng"/g)).toHaveLength(1)
+    expect(login).toContain('appStore.isDark ? darkWallpaper : lightWallpaper')
+    expect(markup.match(/:src="wallpaper"/g)).toHaveLength(1)
+    expect(markup).toContain('ref="wallpaperRef"')
     // nothing dims or drifts over the picture
     for (const retired of ['stage-atmosphere', 'stage-ambient', 'ambient-pool', 'stage-lotus']) {
       expect(login, retired).not.toContain(retired)
@@ -104,26 +92,26 @@ describe('the Login stage is a layered environment', () => {
 
   it('every stage shape keeps a flower in view: portrait stages crop the left edge, phone-shaped ones wear the crown', () => {
     const css = styles(login)
-    expect(css).toMatch(/@media \(max-aspect-ratio: 4\/5\) \{\s*\.stage-wallpaper \{[^}]*--wallpaper-x: 10%;/)
+    expect(css).toMatch(/@media \(max-aspect-ratio: 6\/5\) \{\s*\.stage-wallpaper \{[^}]*bottom: -14%;[^}]*--wallpaper-x: 10%;/)
     // the frame is the stage: the plate's box is exactly what is shown
     expect(css).toMatch(/\.stage-wallpaper \{[^}]*inset: 0;/)
   })
 
-  it('a phone-shaped stage wears the picture as a crown over the room’s own daylight (2026-10-23)', () => {
+  it('a phone-shaped stage frames the pair above the form and fades into the matching sky', () => {
     const css = styles(login)
     const at = css.indexOf('@media (max-width: 640px), (max-aspect-ratio: 3/5) {')
     expect(at).toBeGreaterThan(-1)
     const crown = css.slice(at, css.indexOf('@media (forced-colors: active)'))
-    // a band across the top half, cropped to the right peony, dissolving by a mask
+    // Keep the two mascots on the right visible in the top band.
     expect(crown).toMatch(
-      /\.stage-wallpaper \{[^}]*inset: 0 0 auto;[^}]*height: 50%;[^}]*mask-image: linear-gradient\(to bottom, black 45%, transparent\);[^}]*--wallpaper-x: 100%;[^}]*--wallpaper-y: 0%;/,
+      /\.stage-wallpaper \{[^}]*inset: -3dvh 0 auto;[^}]*height: clamp\(210px, 30dvh, 320px\);[^}]*mask-image: linear-gradient\(to bottom, black 50%, transparent\);[^}]*--wallpaper-x: 100%;[^}]*--wallpaper-y: 45%;/,
     )
     // into the picture's sky above and its mean below — tokens, never a white veil
     expect(crown).toMatch(
-      /\.login-stage \{[^}]*background-image: linear-gradient\(\s*to bottom,\s*var\(--environment-daylight-sky\) 30%,\s*var\(--environment-daylight-field\)\s*\);/,
+      /\.login-stage \{[^}]*background-image: linear-gradient\(to bottom, var\(--login-sky\) 30%, var\(--login-field\)\);/,
     )
     // after the portrait crop, so a phone takes the crown's crop
-    expect(at).toBeGreaterThan(css.indexOf('@media (max-aspect-ratio: 4/5)'))
+    expect(at).toBeGreaterThan(css.indexOf('@media (max-aspect-ratio: 6/5)'))
     // the whole-picture crop for tall phones went with it
     expect(css).not.toMatch(/@media \(max-aspect-ratio: 3\/5\) \{/)
   })
@@ -142,13 +130,17 @@ describe('the Login stage is a layered environment', () => {
     expect(read('styles/tokens.css')).not.toMatch(/--environment-wake-(daylight|strength)/)
   })
 
-  it('the wallpaper is the supplied artwork in public/images, with its encoder in the repository', () => {
-    expect(login).toContain('images/welcome-bg.png')
-    expect(login).toContain('images/welcome-bg.webp')
+  it('keeps both Xiaotuan WebPs separate from the welcome artwork', () => {
+    for (const theme of ['light', 'dark']) {
+      const file = `images/xiaotuan-login-${theme}.webp`
+      expect(login).toContain(file)
+      expect(existsSync(join(SRC, '../public', file))).toBe(true)
+    }
+    expect(login).not.toContain('welcome-bg')
     expect(existsSync(join(SRC, '../public/images/welcome-bg.png'))).toBe(true)
     expect(existsSync(join(SRC, '../public/images/welcome-bg.webp'))).toBe(true)
     expect(existsSync(join(SRC, '../scripts/environment/welcome.cjs'))).toBe(true)
-    // the welcome hero stands in the same room (2026-10-23): the same picture
+    // The welcome hero keeps its own daylight picture.
     expect(read(SCENE)).toContain('images/welcome-bg.png')
     expect(read(SCENE)).toContain('images/welcome-bg.webp')
     // the lotus is mounted by no stage now; the owner's artwork and its encoder
@@ -163,7 +155,7 @@ describe('the Login stage is a layered environment', () => {
 
   it('environment colours are tokens — no literal in the stage layers', () => {
     const css = styles(login)
-    const envRules = css.slice(css.indexOf('.login-stage {'), css.indexOf('/*\n * The sign-in slab'))
+    const envRules = css.slice(css.indexOf('.login-stage {'), css.indexOf('.login-card {'))
     expect(envRules).not.toMatch(/rgba?\(|#[0-9a-f]{3,8}\b|oklch\(/i)
     expect(styles(read(SCENE))).not.toMatch(/rgba?\(|#[0-9a-f]{3,8}\b|oklch\(/i)
   })
@@ -287,9 +279,13 @@ describe('environment tokens', () => {
     expect(tokens).not.toMatch(/--environment-daylight-(atmosphere|veil|shroud)/)
     expect(tokens).not.toMatch(/--environment-ambient-/)
     const login = read(LOGIN)
-    expect(login).toContain('background-color: var(--environment-daylight-field);')
+    expect(login).toContain('background-color: var(--login-field);')
+    for (const mode of ['daylight', 'midnight']) {
+      expect(login).toContain(`--login-field: var(--environment-${mode}-field);`)
+      expect(login).toContain(`--login-sky: var(--environment-${mode}-sky);`)
+    }
     expect(login).not.toMatch(/--environment-(atmosphere|lotus-light|field)\)/)
-    expect(login).toContain(`const stageBackdrop: MaterialBackdrop = 'light'`)
+    expect(login).toContain("gallery.value === 'login' && appStore.isDark ? 'dark' : 'light'")
   })
 
   it('environment colours are OKLCH, anchored on the picture, and never white frost', () => {
@@ -300,6 +296,8 @@ describe('environment tokens', () => {
     expect(declarations).toEqual({
       '--environment-daylight-field': 'oklch(0.932 0.029 258)',
       '--environment-daylight-sky': 'oklch(0.965 0.015 253)',
+      '--environment-midnight-field': 'oklch(0.17 0.074 265)',
+      '--environment-midnight-sky': 'oklch(0.23 0.097 265)',
     })
     for (const value of Object.values(declarations)) {
       expect(value).not.toMatch(/rgba?\(|#[0-9a-f]{3,8}\b/i)

@@ -3,6 +3,9 @@ import { onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { AppButton, AppCard, AppInput, AppPageHeader } from '@/components'
 import { useAppStore, type ThemeMode } from '@/stores/app'
+import type { XiaotuanColor } from '@/api/modules/preferences'
+import XiaotuanAvatar from '@/features/ai-tutor/XiaotuanAvatar.vue'
+import { xiaotuanColors } from '@/features/ai-tutor/xiaotuan'
 import { hoursOf } from '@/features/focus/clock'
 import { SUPPORTED_LOCALES, type AppLocale } from '@/locales'
 import { getSystemInfo, type SystemInfo } from '@/api/modules/system'
@@ -40,6 +43,21 @@ onMounted(loadSystemInfo)
 // --- Appearance / language — instant local apply, persisted in the background ---
 
 const preferenceErrorKey = ref<string | null>(null)
+const savingColor = ref(false)
+const colorError = ref(false)
+
+async function selectColor(color: XiaotuanColor) {
+  if (savingColor.value || color === appStore.xiaotuanColor) return
+  colorError.value = false
+  savingColor.value = true
+  try {
+    await appStore.updatePreferences({ xiaotuanColor: color })
+  } catch {
+    colorError.value = true
+  } finally {
+    savingColor.value = false
+  }
+}
 
 async function selectThemeMode(mode: ThemeMode) {
   preferenceErrorKey.value = null
@@ -128,6 +146,27 @@ async function saveGoal() {
           </button>
         </div>
       </AppCard>
+    </section>
+
+    <section class="section">
+      <h2 id="xiaotuan-title" class="section-title">{{ t('settings.xiaotuan.title') }}</h2>
+      <AppCard variant="flat">
+        <div class="palette" role="radiogroup" aria-labelledby="xiaotuan-title" :aria-busy="savingColor">
+          <label v-for="color in xiaotuanColors" :key="color" class="color-choice">
+            <input
+              type="radio"
+              name="xiaotuan-color"
+              :value="color"
+              :checked="appStore.xiaotuanColor === color"
+              :disabled="savingColor && appStore.xiaotuanColor !== color"
+              @change="selectColor(color)"
+            />
+            <XiaotuanAvatar :size="56" :color="color" />
+            <span>{{ t(`settings.xiaotuan.${color}`) }}</span>
+          </label>
+        </div>
+      </AppCard>
+      <p v-if="colorError" class="color-error" role="alert">{{ t('settings.xiaotuan.error') }}</p>
     </section>
 
     <section class="section">
@@ -247,6 +286,65 @@ async function saveGoal() {
   margin: 0;
   font-size: var(--text-sm);
   color: var(--color-text-secondary);
+}
+
+.palette {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.color-choice {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-1);
+  border: var(--border-width-sm) solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-text-secondary);
+  font-size: var(--text-sm);
+  text-align: center;
+  cursor: pointer;
+}
+
+.color-choice input {
+  position: absolute;
+  top: var(--space-2);
+  right: var(--space-2);
+  margin: 0;
+  accent-color: var(--color-primary);
+  cursor: inherit;
+}
+
+.color-choice:has(:checked) {
+  border-color: var(--color-primary);
+  background: var(--color-primary-soft);
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.color-choice:has(:focus-visible) {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.color-choice:has(:disabled) {
+  cursor: wait;
+}
+
+.color-error {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
+  color: var(--color-danger);
+}
+
+@media (max-width: 480px) {
+  .color-choice {
+    font-size: var(--text-xs);
+    padding-top: var(--space-5);
+  }
 }
 
 .chip-group {

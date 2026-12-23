@@ -60,7 +60,7 @@ const navEntries: NavEntry[] = [
   { to: '/mistakes', icon: 'book-x', labelKey: 'nav.mistakes' },
   { to: '/flashcards', icon: 'layers', labelKey: 'nav.flashcards' },
   { to: '/notes', icon: 'notebook-pen', labelKey: 'nav.notes' },
-  { to: '/ai-tutor', icon: 'bot', labelKey: 'nav.aiTutor' },
+  { to: '/ai-tutor', icon: 'sparkles', labelKey: 'nav.aiTutor' },
   { to: '/plan', icon: 'route', labelKey: 'nav.plan', also: ['/calendar'] },
   { to: '/analytics', icon: 'bar-chart', labelKey: 'nav.analytics' },
 ]

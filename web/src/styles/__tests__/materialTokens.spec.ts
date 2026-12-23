@@ -319,9 +319,8 @@ describe('liquid material tokens', () => {
     for (const file of Object.keys(STAGES)) {
       expect(read(file), file).toMatch(/:data-material-backdrop="/)
     }
-    // the Login stage: every room is a daylight room since 2026-10-21 — the
-    // sign-in room, the Product and Sponsor galleries — in both themes
-    expect(read('views/LoginView.vue')).toContain(`const stageBackdrop: MaterialBackdrop = 'light'`)
+    // Only the login wallpaper can be dark. The two galleries stay light.
+    expect(read('views/LoginView.vue')).toContain("gallery.value === 'login' && appStore.isDark ? 'dark' : 'light'")
     // the shell: its content is its backdrop, and its content follows the theme
     expect(read('layouts/AppLayout.vue')).toContain(`appStore.isDark ? 'dark' : 'light'`)
   })

@@ -7,7 +7,8 @@ import org.springframework.http.HttpStatus;
 public enum PreferenceErrorCode implements ErrorCode {
 
     PREFERENCE_THEME_INVALID(200000, "Unknown theme preference", HttpStatus.BAD_REQUEST),
-    PREFERENCE_LOCALE_INVALID(200001, "Unsupported locale preference", HttpStatus.BAD_REQUEST);
+    PREFERENCE_LOCALE_INVALID(200001, "Unsupported locale preference", HttpStatus.BAD_REQUEST),
+    XIAOTUAN_COLOR_INVALID(200002, "Unknown Xiaotuan color", HttpStatus.BAD_REQUEST);
 
     private final int code;
     private final String message;

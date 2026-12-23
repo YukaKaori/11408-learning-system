@@ -77,6 +77,7 @@ export const useAuthStore = defineStore('auth', {
     /** Drops the local session without a server call (e.g. session expired). */
     reset() {
       tokenStorage.clear()
+      useAppStore().xiaotuanColor = 'pink'
       this.user = null
       this.initialized = true
     },

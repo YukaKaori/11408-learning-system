@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import AppIcon from '../AppIcon.vue'
+import XiaotuanAvatar from '@/features/ai-tutor/XiaotuanAvatar.vue'
 import type { IconName } from '../icons/registry'
 import { useScrollReveal } from '@/composables/useScrollReveal'
 
@@ -59,7 +60,7 @@ const SIDEBAR: ReadonlyArray<{ key: string; icon: IconName }> = [
   { key: 'mistakes', icon: 'book-x' },
   { key: 'flashcards', icon: 'layers' },
   { key: 'notes', icon: 'notebook-pen' },
-  { key: 'aiTutor', icon: 'bot' },
+  { key: 'aiTutor', icon: 'sparkles' },
   { key: 'analytics', icon: 'bar-chart' },
 ]
 
@@ -636,8 +637,8 @@ onBeforeUnmount(() => {
         <div class="pp-plate" aria-hidden="true" data-reveal style="--reveal-delay: 120ms">
           <div class="ui chat">
             <div class="chat-head">
-              <span class="chat-avatar"><AppIcon name="bot" :size="15" /></span>
-              <span class="chat-title">{{ t('nav.aiTutor') }}</span>
+              <XiaotuanAvatar class="chat-avatar" :size="28" />
+              <span class="chat-title">{{ t('aiTutor.assistant') }}</span>
               <span class="chip">{{ t('landing.product.tutor.scope') }}</span>
             </div>
             <p class="chat-q">{{ t('landing.product.tutor.question') }}</p>
@@ -2168,14 +2169,8 @@ onBeforeUnmount(() => {
 }
 
 .chat-avatar {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 28px;
-  height: 28px;
-  border-radius: 50%;
-  background: var(--landing-accent-tint);
-  color: var(--landing-accent-ink);
+  --color-primary-soft: var(--landing-accent-tint);
+  --color-primary: var(--landing-accent-ink);
 }
 
 .chat-title {

@@ -274,14 +274,8 @@
      component CSS can always list it alongside a base shadow. */
   --shadow-glow-primary: 0 0 0 0 rgba(94, 106, 210, 0);
 
-  /* Scene — the welcome hero (`GlassScene`). Since 2026-10-23 it stands in the
-     daylight room the sign-in room stands in, in both themes (it was the dusk
-     lotus room, whose values these were), so its copy is the daylight rooms'
-     ink: the landing ladder's ink and its second step; the hero chip an ink
-     hairline over a faint ink wash, which is also the outline button's hover.
-     --scene-aura is the glow behind the solid welcome sections below the hero:
-     the peonies' blue (`--environment-daylight-*` anchor), an echo of the
-     picture above — it was the lotus's rose. */
+  /* The welcome hero retains its own daylight photo in both themes.
+     Its typography and highlight colours follow that photo. */
   --scene-text: var(--landing-ink);
   --scene-text-soft: var(--landing-ink-2);
   --scene-aura: oklch(0.88 0.05 261 / 0.22);
@@ -296,27 +290,15 @@
      it on 2026-10-21. The artwork stays in the repository: `scripts/
      environment/source/pinklotus.png` and its encoder, unmounted.) */
 
-  /* ── The daylight room — the Login stage since 2026-10-21 ────────────────
-     The wallpaper is the supplied artwork (`public/images/welcome-bg.png`):
-     icy-blue peonies, a translucent ribbon, droplets and petals on an
-     ice-white ground. It is meant to be seen at full exposure, so the room has
-     no atmosphere and no ambient pools — nothing dims it (it would only turn
-     the ice to slate) and nothing whitens it (forbidden, and it would wash it
-     out). The stage declares a `light` backdrop in both themes and the glass
-     answers with ink (`glass.css`), which is what makes Clear legal here.
-
-     Anchor (`color.md` §3): the picture itself, measured — mean
-     oklch(0.932 0.029 258), the peonies ≈ oklch(0.88 0.05 261), the open sky
-     behind the slab ≈ oklch(0.965 0.015 253).
-       field  the stage colour: the picture's mean, shown only while it loads
-              (and drawn under it in the wake's plate). Theme-invariant, like
-              the two daylight galleries below.
-       sky    the picture's open sky (2026-10-23): on a phone-shaped stage the
-              picture is a crown band at the top that dissolves into the room's
-              own light — this sky above, the field below — so the form rests
-              on calm daylight instead of on a peony. */
+  /* Daylight field and open sky for the welcome hero and light login page.
+     The field fills the canvas during loading. The sky extends the photo
+     beneath the phone layout's top band. */
   --environment-daylight-field: oklch(0.932 0.029 258);
   --environment-daylight-sky: oklch(0.965 0.015 253);
+
+  /* Deep blue field and sky of the night-time Xiaotuan wallpaper. */
+  --environment-midnight-field: oklch(0.17 0.074 265);
+  --environment-midnight-sky: oklch(0.23 0.097 265);
 
   /* ── Landing rooms — the Product and Sponsor galleries ────────────────────
      The two daylight galleries of the login stage (and, since 2026-10-21, the

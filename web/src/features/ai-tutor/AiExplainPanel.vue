@@ -10,7 +10,8 @@
  */
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { AppButton, AppIcon } from '@/components'
+import { AppButton } from '@/components'
+import XiaotuanAvatar from './XiaotuanAvatar.vue'
 import RichText from '@/components/RichText.vue'
 import { AiStreamError } from '@/api/sse'
 
@@ -77,7 +78,7 @@ defineExpose({ start })
   <section class="ai-panel" :aria-busy="status === 'streaming'">
     <header class="ai-head">
       <span class="ai-title">
-        <AppIcon name="sparkles" size="sm" aria-hidden="true" />
+        <XiaotuanAvatar :size="26" :streaming="status === 'streaming'" :has-text="!!text" />
         {{ title }}
       </span>
       <span class="ai-actions">

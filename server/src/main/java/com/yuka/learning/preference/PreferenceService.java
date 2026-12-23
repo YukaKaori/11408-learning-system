@@ -20,6 +20,7 @@ public class PreferenceService {
 
     private static final Set<String> THEMES = Set.of("light", "dark", "system");
     private static final Set<String> LOCALES = Set.of("zh-CN", "en-US");
+    private static final Set<String> XIAOTUAN_COLORS = Set.of("pink", "lemon", "iris");
 
     private final UserPreferenceMapper preferenceMapper;
 
@@ -38,6 +39,9 @@ public class PreferenceService {
         }
         if (request.locale() != null && !LOCALES.contains(request.locale())) {
             throw new BusinessException(PreferenceErrorCode.PREFERENCE_LOCALE_INVALID);
+        }
+        if (request.xiaotuanColor() != null && !XIAOTUAN_COLORS.contains(request.xiaotuanColor())) {
+            throw new BusinessException(PreferenceErrorCode.XIAOTUAN_COLOR_INVALID);
         }
         UserPreference preference = findByUser(userId);
         if (preference == null) {
@@ -70,6 +74,7 @@ public class PreferenceService {
         preference.setTheme(PreferencesResponse.DEFAULTS.theme());
         preference.setLocale(PreferencesResponse.DEFAULTS.locale());
         preference.setDailyGoalMinutes(PreferencesResponse.DEFAULTS.dailyGoalMinutes());
+        preference.setXiaotuanColor(PreferencesResponse.DEFAULTS.xiaotuanColor());
         return preference;
     }
 
@@ -82,6 +87,9 @@ public class PreferenceService {
         }
         if (request.dailyGoalMinutes() != null) {
             preference.setDailyGoalMinutes(request.dailyGoalMinutes());
+        }
+        if (request.xiaotuanColor() != null) {
+            preference.setXiaotuanColor(request.xiaotuanColor());
         }
     }
 }

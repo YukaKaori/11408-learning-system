@@ -18,39 +18,9 @@ import {
 import type { DockItem, IconName } from '@/components'
 import type { MaterialBackdrop } from '@/components/experience/materials'
 
-// A room with a sign-in slab in it (`environment.md`). The stage is composed
-// back to front as environment, then material, then content:
-//
-//   E1 wallpaper    the supplied artwork — icy-blue peonies, a translucent
-//                   ribbon, droplets and petals on an ice-white ground —
-//                   cover-fit and cropped per stage shape; present at rest.
-//                   On a phone-shaped stage, a crown band over the room's
-//                   own daylight instead of a whole picture behind the form
-//   E4 wake         RefractionField — where the pointer is, a small liquid lens
-//                   bends the wallpaper; its residue relaxes (desktop only)
-//   M  glass        the sign-in slab (hero) and the dock (chrome)
-//   C  content      the form
-//
-// A daylight room since 2026-10-21 (it was a dusk room with a pink lotus):
-// the picture is meant to be seen at full exposure, so nothing dims it (an
-// atmosphere would turn the ice to slate) and nothing drifts over it (the
-// ambient pools went with the dusk; behind three refracting slabs every moving
-// pixel re-runs their filters, frame after frame). The stage declares a light
-// backdrop instead and the glass answers in ink — the clear-slab optics in
-// glass.css — which is what makes Clear glass legal in a bright room.
-//
-// Environment layers are not glass and not budget instances. Every material
-// cue lives in GlassSurface + glass.css; the one light lives in
-// useGlassSpotlight (the wake reads its raw pointer); this view owns
-// composition. The dock moves the camera between three galleries — the sign-in
-// slab, the product tour and the sponsor page — full-screen layers that
-// appear behind the dock while the room and the glass remain.
-
-// E1 — the artwork lives in public/images: the PNG as supplied (the source and
-// the fallback) and its WebP twin, which is what a browser actually downloads
-// (scripts/environment/welcome.cjs; 140 KB against 1.7 MB, the same picture).
-const wallpaperPng = `${import.meta.env.BASE_URL}images/welcome-bg.png`
-const wallpaperWebp = `${import.meta.env.BASE_URL}images/welcome-bg.webp`
+// The same image element feeds the CSS background and the refraction canvas.
+const lightWallpaper = `${import.meta.env.BASE_URL}images/xiaotuan-login-light.webp`
+const darkWallpaper = `${import.meta.env.BASE_URL}images/xiaotuan-login-dark.webp`
 
 const { t } = useI18n()
 const route = useRoute()
@@ -124,11 +94,11 @@ function onDockNavigate(target: string) {
   gallery.value = target as GalleryName
 }
 
-// The stage's declared backdrop (Phase B4, `environment.md` E5), authored for
-// the stage and the same in both themes: since the sign-in room became a
-// daylight room, all three rooms — sign-in, Product, Sponsor — are light behind
-// their glass. The material reads this, never the theme.
-const stageBackdrop: MaterialBackdrop = 'light'
+// The two galleries have their own light surfaces, even on a dark login screen.
+const wallpaper = computed(() => (appStore.isDark ? darkWallpaper : lightWallpaper))
+const stageBackdrop = computed<MaterialBackdrop>(() =>
+  gallery.value === 'login' && appStore.isDark ? 'dark' : 'light',
+)
 
 function closeGallery() {
   const from = gallery.value
@@ -213,20 +183,16 @@ function toggleLocale() {
 
 <template>
   <main ref="stageRef" class="login-stage" :data-material-backdrop="stageBackdrop">
-    <!-- Environment — decorative, behind everything, never glass. The
-         wallpaper is one picture, cover-fit; the frame is the layer the wake
-         re-draws, the WebP the file a browser fetches. -->
-    <picture class="stage-wallpaper" aria-hidden="true">
-      <source type="image/webp" :srcset="wallpaperWebp" />
+    <div class="stage-wallpaper" aria-hidden="true">
       <img
         ref="wallpaperRef"
         class="stage-wallpaper__art"
-        :src="wallpaperPng"
+        :src="wallpaper"
         alt=""
         decoding="async"
         fetchpriority="high"
       />
-    </picture>
+    </div>
     <RefractionField
       :light="spotlight"
       :stage="stageRef"
@@ -377,6 +343,8 @@ function toggleLocale() {
  * so a floor out of proportion would inflate the other row.
  */
 .login-stage {
+  --login-field: var(--environment-daylight-field);
+  --login-sky: var(--environment-daylight-sky);
   position: relative;
   display: grid;
   grid-template-rows:
@@ -394,24 +362,16 @@ function toggleLocale() {
      will sometimes scroll it while the Product layer enters — visibly
      teleporting the dock. clip is not a scroll container: nothing can. */
   overflow: clip;
-  background-color: var(--environment-daylight-field);
+  background-color: var(--login-field);
   isolation: isolate;
 }
 
-/*
- * E1 — the wallpaper: one picture, cover-fit, placed by where its flowers
- * stand. The artwork is landscape — a peony low at its left edge, one high at
- * its right, the ribbon and the droplets crossing the middle — so the crop is
- * authored per stage shape (the variables below), and every crop keeps a
- * flower in the open: the slab may stand over the middle, never over every
- * bloom.
- *
- * Shown as it is: no opacity, no blend, no filter, no tone curve. The wake
- * re-draws it pixel for pixel (the plate reads its box, `object-fit` and
- * `object-position`), and anything applied here would misregister the lens.
- * Static by rule for the same reason. (On a phone-shaped stage it is a crown
- * band that dissolves through a mask — a stage no wake runs on; see below.)
- */
+.login-stage[data-material-backdrop='dark'] {
+  --login-field: var(--environment-midnight-field);
+  --login-sky: var(--environment-midnight-sky);
+}
+
+/* The refraction canvas reads this frame's exact crop and object position. */
 .stage-wallpaper {
   position: absolute;
   inset: 0;
@@ -427,24 +387,13 @@ function toggleLocale() {
   object-position: var(--wallpaper-x, 50%) var(--wallpaper-y, 50%);
 }
 
-/*
- * The sign-in slab — optical glass standing in the room, the ribbon and the
- * droplets seen bent at its rim. Legibility comes from the glass's own
- * polarity, never from white frost: in this daylight room the slab is clear,
- * its text and rims in ink; the rims, back-face reflection and directional
- * Fresnel make the surface read before the transparency. Entrance: one soft
- * rise, then stillness.
- */
+/* The sign-in slab uses the hero preset for both wallpaper polarities. */
 .login-card {
   position: relative;
   grid-row: 2;
   width: 100%;
   max-width: 520px;
   animation: app-slide-up 640ms var(--ease-out) 60ms both;
-  /* Optics come from `material="hero"` (styles/glass.css). Over the stage's
-     light backdrop the preset falls to the Clear density the dock carries and
-     turns its rims, text and controls to ink — the clear-slab optics, the same
-     answer the dock gives beside it. Nothing optical is declared here. */
 }
 
 /*
@@ -587,13 +536,6 @@ function toggleLocale() {
   animation: app-slide-up 640ms var(--ease-out) 300ms backwards;
 }
 
-/*
- * Every room on this stage is a daylight room, so the stage declares a light
- * backdrop and the dock's labels, rims and lens read in dark ink from
- * glass.css (`[data-material-backdrop='light']`, Phases B4 and B5.3) — the
- * same bar it is over the Product and Sponsor rooms. No private override
- * lives here.
- */
 
 /*
  * Gallery transition — the camera enters another room of the same
@@ -620,11 +562,7 @@ function toggleLocale() {
   transform: scale(1.012);
 }
 
-/* Colophon — the last, quietest line on the stage: quiet by its size, not by a
-   faded ink. It sits directly on the picture (not on glass), where a petal or
-   the stem can pass behind it, so it takes the daylight rooms' full ink, the
-   same in both themes, with the dock's halo pair in the room's own paper (the
-   secondary ink read 3.1 : 1 on phones; the old dusk line, ~2.9 : 1). */
+/* The footer sits directly on the wallpaper, outside the glass. */
 .stage-colophon {
   position: relative;
   grid-row: 5;
@@ -638,8 +576,11 @@ function toggleLocale() {
   animation: app-fade-in 640ms var(--ease-out) 420ms both;
 }
 
-/* Other galleries keep only the glass: the colophon steps into darkness
-   (animation cleared so its fill-mode cannot pin the opacity). */
+.login-stage[data-material-backdrop='dark'] .stage-colophon {
+  color: var(--landing-paper);
+  text-shadow: 0 1px 4px var(--environment-midnight-field);
+}
+
 .stage-colophon.is-dimmed {
   animation: none;
   opacity: 0;
@@ -656,60 +597,40 @@ function toggleLocale() {
   }
 }
 
-/*
- * Wide and landscape stages keep the picture as it was composed: centred, a
- * peony either side of the slab, the ribbon behind it (the default above).
- *
- * Portrait stages (tablets upright): the width holds only a third of the
- * picture, so the crop moves to its left edge — the large peony stands in the
- * open band between the slab and the dock, the small blossom above the slab,
- * the ribbon reaching in behind it.
- */
-@media (max-aspect-ratio: 4/5) {
+/* Balance the two groups of faces on narrower landscape screens. */
+@media (max-aspect-ratio: 3/2) {
   .stage-wallpaper {
-    --wallpaper-x: 10%;
-    --wallpaper-y: 80%;
+    --wallpaper-x: 57%;
   }
 }
 
-/*
- * Phone-shaped stages — ≤ 640px wide, or taller than 3 : 5 — get a
- * composition of their own (2026-10-23), not the room squeezed in. A phone
- * holds a quarter of the picture's width and the slab covers most of the
- * screen, so every whole-picture crop put a peony behind the form: busy under
- * the fields, and upscaled to a blur. Here the picture is a crown instead: a
- * band across the top half of the stage, cropped to the right peony, which
- * stands above the slab's upper corner and bends at its rim, and dissolves
- * into the room's own daylight — the picture's sky above, its mean below.
- * The form, the dock and the colophon rest on that calm light. A smaller
- * frame also asks less of the 1691px artwork: about half the upscale.
- *
- * The room's free height is shared evenly here: the crown wants air above the
- * slab. The fade is a mask, which the wake's plate could not reproduce — the
- * wake's gate excludes this same query (`useRefractionField.ts`), and touch
- * never had one.
- */
+/* Keep the reading mascot visible on portrait tablets. */
+@media (max-aspect-ratio: 6/5) {
+  .stage-wallpaper {
+    bottom: -14%;
+    --wallpaper-x: 10%;
+  }
+}
+
+/* On phones, keep the pair on the right above the form and fade the
+   picture into the sky. The refraction canvas is disabled at this size. */
 @media (max-width: 640px), (max-aspect-ratio: 3/5) {
   .login-stage {
     grid-template-rows:
-      minmax(var(--space-8), 1fr)
+      minmax(96px, 1fr)
       auto
       minmax(var(--space-8), 1fr)
       auto
       auto;
-    background-image: linear-gradient(
-      to bottom,
-      var(--environment-daylight-sky) 30%,
-      var(--environment-daylight-field)
-    );
+    background-image: linear-gradient(to bottom, var(--login-sky) 30%, var(--login-field));
   }
 
   .stage-wallpaper {
-    inset: 0 0 auto;
-    height: 50%;
-    mask-image: linear-gradient(to bottom, black 45%, transparent);
+    inset: -3dvh 0 auto;
+    height: clamp(210px, 30dvh, 320px);
+    mask-image: linear-gradient(to bottom, black 50%, transparent);
     --wallpaper-x: 100%;
-    --wallpaper-y: 0%;
+    --wallpaper-y: 45%;
   }
 }
 

@@ -5,12 +5,24 @@ import org.junit.jupiter.api.Test;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Guards the {@code FLASHCARDS} prompt contract (Phase 15, Step 5). Two things
+ * Guards the assistant identity and the {@code FLASHCARDS} prompt contract. Two things
  * must never silently drift: the exact JSON shape {@code AiGenerationService}
  * parses into {@code FlashcardsWire}, and the spaced-repetition quality rules
  * that make generated cards actually schedulable (atomic, brief answers).
  */
 class PromptTemplateTest {
+
+    @Test
+    void xiaotuanSpeaksOnlyInLearnerFacingReplies() {
+        for (PromptTemplate template : PromptTemplate.values()) {
+            var prompt = assertThat(template.systemPrompt()).as(template.name());
+            if (template.structuredJson() || template.name().startsWith("NOTE_") || template == PromptTemplate.SUMMARY) {
+                prompt.doesNotContain("小团");
+            } else {
+                prompt.contains("小团", "Xiaotuan", "LaTeX", "绝不编造");
+            }
+        }
+    }
 
     @Test
     void flashcardsPromptKeepsTheParseableJsonContract() {

@@ -30,4 +30,6 @@ public class UserPreference extends BaseEntity {
 
     /** Daily study goal in minutes. */
     private Integer dailyGoalMinutes;
+
+    private String xiaotuanColor;
 }

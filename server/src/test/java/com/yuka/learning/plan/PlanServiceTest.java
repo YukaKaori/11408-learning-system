@@ -92,7 +92,7 @@ class PlanServiceTest {
 
     @Test
     void theStudyDayIsTheCandidatesOwn() {
-        preferenceService.update(USER, new UpdatePreferencesRequest(null, null, 600));
+        preferenceService.update(USER, new UpdatePreferencesRequest(null, null, 600, null));
 
         PlanResponse plan = planService.plan(USER, ZONE);
 

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { AppButton, AppDialog, AppEmpty, AppIcon, AppSearch, AppSkeleton, AppTooltip } from '@/components'
@@ -19,6 +19,7 @@ import { paperAccentColor } from '@/features/syllabus/papers'
 import { subjectOfCode } from '@/features/syllabus/syllabusIndex'
 import { ServerSseChatProvider, type ChatProvider } from './provider'
 import type { ChatMessage, Conversation } from './types'
+import XiaotuanAvatar from './XiaotuanAvatar.vue'
 
 const { t, d } = useI18n()
 const route = useRoute()
@@ -153,14 +154,14 @@ async function send() {
   let isNewConversation = false
   if (!conversation) {
     const created = await createConversation({ nodeCode: selectedNodeCode.value ?? undefined })
-    conversation = {
+    conversation = reactive<Conversation>({
       id: created.id,
       title: created.title,
       nodeCode: created.nodeCode ?? undefined,
       archived: false,
       updatedAt: created.updatedAt,
       messages: [],
-    }
+    })
     conversations.value.unshift(conversation)
     loadedDetail.add(created.id)
     select(created.id)
@@ -177,13 +178,14 @@ async function send() {
   conversation.updatedAt = Date.now()
   await scrollToEnd()
 
-  const reply: ChatMessage = {
+  // Mutate the proxy while tokens arrive so text and avatar update together.
+  const reply = reactive<ChatMessage>({
     id: `local-${Date.now() + 1}`,
     role: 'assistant',
     content: '',
     createdAt: Date.now(),
     streaming: true,
-  }
+  })
   conversation.messages.push(reply)
   busy.value = true
 
@@ -352,7 +354,7 @@ async function confirmDelete() {
     <section class="chat">
       <div ref="thread" class="thread">
         <div v-if="!active" class="thread-empty">
-          <span class="empty-icon"><AppIcon name="sparkles" size="lg" /></span>
+          <XiaotuanAvatar class="empty-icon" :size="72" />
           <h2 class="empty-title">{{ t('aiTutor.emptyThread.title') }}</h2>
           <p class="empty-desc">{{ t('aiTutor.emptyThread.desc') }}</p>
           <div class="suggestions">
@@ -375,8 +377,14 @@ async function confirmDelete() {
             class="message"
             :class="message.role"
           >
-            <span class="message-avatar" aria-hidden="true">
-              <AppIcon :name="message.role === 'user' ? 'user' : 'bot'" size="sm" />
+            <XiaotuanAvatar
+              v-if="message.role === 'assistant'"
+              :size="30"
+              :streaming="message.streaming"
+              :has-text="!!message.content"
+            />
+            <span v-else class="message-avatar" aria-hidden="true">
+              <AppIcon name="user" size="sm" />
             </span>
             <div class="message-body">
               <span class="message-author">
@@ -385,13 +393,17 @@ async function confirmDelete() {
               <!-- Replies are markdown with LaTeX (formulas, code, tables); the
                    candidate's own words stay plain text. -->
               <div v-if="message.role === 'assistant'" class="message-content message-rich">
-                <RichText :source="message.content" />
-                <span v-if="message.streaming" class="caret"></span>
+                <span v-if="message.streaming && !message.content" class="streaming-note" role="status">
+                  {{ t('aiTutor.streaming') }}
+                </span>
+                <template v-else>
+                  <RichText :source="message.content" />
+                  <span v-if="message.streaming" class="caret"></span>
+                </template>
               </div>
               <div v-else class="message-content">{{ message.content }}</div>
             </div>
           </div>
-          <p v-if="busy" class="streaming-note" role="status">{{ t('aiTutor.streaming') }}</p>
         </template>
       </div>
 
@@ -623,15 +635,7 @@ async function confirmDelete() {
 }
 
 .empty-icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 52px;
-  height: 52px;
   margin-bottom: var(--space-4);
-  border-radius: var(--radius-xl);
-  color: var(--color-primary);
-  background-color: var(--color-primary-soft);
 }
 
 .empty-title {
@@ -696,11 +700,6 @@ async function confirmDelete() {
   background-color: var(--color-muted-soft);
 }
 
-.message.assistant .message-avatar {
-  color: var(--color-primary);
-  background-color: var(--color-primary-soft);
-}
-
 .message-body {
   min-width: 0;
   flex: 1;
@@ -744,10 +743,6 @@ async function confirmDelete() {
 }
 
 .streaming-note {
-  max-width: 760px;
-  width: 100%;
-  margin: calc(var(--space-4) * -1) auto 0;
-  padding-left: 42px;
   font-size: var(--text-xs);
   color: var(--color-text-tertiary);
 }

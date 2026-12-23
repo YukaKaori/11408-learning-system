@@ -20,7 +20,7 @@ const philosophyItems: Array<{ key: string; icon: IconName }> = [
 ]
 
 const capabilityItems: Array<{ key: string; icon: IconName }> = [
-  { key: 'assistant', icon: 'bot' },
+  { key: 'assistant', icon: 'sparkles' },
   { key: 'analytics', icon: 'chart-line' },
   { key: 'playground', icon: 'code' },
   { key: 'flashcards', icon: 'layers' },

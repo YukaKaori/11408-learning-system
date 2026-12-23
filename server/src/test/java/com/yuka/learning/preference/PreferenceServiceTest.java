@@ -44,13 +44,13 @@ class PreferenceServiceTest {
     @Test
     void putUpsertsLazilyAndAppliesPartially() {
         PreferencesResponse first = preferenceService.update(USER,
-                new UpdatePreferencesRequest("dark", null, null));
+                new UpdatePreferencesRequest("dark", null, null, null));
         assertThat(first.theme()).isEqualTo("dark");
         assertThat(first.locale()).isEqualTo("zh-CN");
         assertThat(first.dailyGoalMinutes()).isEqualTo(480);
 
         PreferencesResponse second = preferenceService.update(USER,
-                new UpdatePreferencesRequest(null, "en-US", 90));
+                new UpdatePreferencesRequest(null, "en-US", 90, null));
         assertThat(second.theme()).isEqualTo("dark");
         assertThat(second.locale()).isEqualTo("en-US");
         assertThat(second.dailyGoalMinutes()).isEqualTo(90);
@@ -63,18 +63,33 @@ class PreferenceServiceTest {
     @Test
     void invalidThemeAndLocaleAreRejected() {
         assertThatThrownBy(() -> preferenceService.update(USER,
-                new UpdatePreferencesRequest("neon", null, null)))
+                new UpdatePreferencesRequest("neon", null, null, null)))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(PreferenceErrorCode.PREFERENCE_THEME_INVALID));
         assertThatThrownBy(() -> preferenceService.update(USER,
-                new UpdatePreferencesRequest(null, "fr-FR", null)))
+                new UpdatePreferencesRequest(null, "fr-FR", null, null)))
                 .isInstanceOfSatisfying(BusinessException.class,
                         e -> assertThat(e.getErrorCode()).isEqualTo(PreferenceErrorCode.PREFERENCE_LOCALE_INVALID));
     }
 
     @Test
     void preferencesAreIsolatedPerUser() {
-        preferenceService.update(USER, new UpdatePreferencesRequest("light", null, 30));
+        preferenceService.update(USER, new UpdatePreferencesRequest("light", null, 30, null));
         assertThat(preferenceService.get(OTHER_USER)).isEqualTo(PreferencesResponse.DEFAULTS);
+    }
+
+    @Test
+    void xiaotuanDefaultsToPinkAndFollowsOnlyTheCurrentAccount() {
+        assertThat(preferenceService.get(USER).xiaotuanColor()).isEqualTo("pink");
+        for (String color : new String[]{"lemon", "iris", "pink"}) {
+            preferenceService.update(USER, new UpdatePreferencesRequest(null, null, null, color));
+            preferenceService.update(USER, new UpdatePreferencesRequest("dark", null, null, null));
+            assertThat(preferenceService.get(USER).xiaotuanColor()).isEqualTo(color);
+            assertThat(preferenceService.get(OTHER_USER).xiaotuanColor()).isEqualTo("pink");
+        }
+        assertThatThrownBy(() -> preferenceService.update(USER,
+                new UpdatePreferencesRequest(null, null, null, "blue")))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        e -> assertThat(e.getErrorCode()).isEqualTo(PreferenceErrorCode.XIAOTUAN_COLOR_INVALID));
     }
 }

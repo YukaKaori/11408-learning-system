@@ -108,7 +108,7 @@ class WorkspaceServiceTest {
 
     @Test
     void statsComposeRealDomainData() {
-        preferenceService.update(USER, new UpdatePreferencesRequest(null, null, 120));
+        preferenceService.update(USER, new UpdatePreferencesRequest(null, null, 120, null));
         sessionService.create(USER, new CreateStudySessionRequest(null, null, base - 30 * MINUTE, base));
         // Both are brand-new (never reviewed) cards, so both are actionable today
         // under the new-card cap (20) — the live due-count is the studyable queue size.

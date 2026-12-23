@@ -347,7 +347,7 @@ class WorkspaceTodayServiceTest {
 
     @Test
     void progressReportsTheGoalAndTodaysCompletions() {
-        preferenceService.update(USER, new UpdatePreferencesRequest(null, null, 120));
+        preferenceService.update(USER, new UpdatePreferencesRequest(null, null, 120, null));
         sessionService.create(USER, new CreateStudySessionRequest("morning", null, base - 2 * HOUR, base - HOUR));
         TaskResponse task = taskService.create(USER, new CreateTaskRequest("t", null, null, base - HOUR, null));
         taskService.update(USER, Long.valueOf(task.id()),

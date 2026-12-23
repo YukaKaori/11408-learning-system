@@ -124,8 +124,8 @@
  * E5). The stage declares once and every surface on it agrees; nothing samples.
  * The declaration becomes `--material-backdrop`, which GlassSurface turns into
  * its `color-scheme`, so the slab's `light-dark()` pairs follow the backdrop
- * rather than the theme. Theme ≠ backdrop: the Login room is dusk behind its
- * glass in both themes and declares `dark` in both.
+ * rather than the theme. Login follows its wallpaper while Product and
+ * Sponsor retain light backdrops in both themes.
  *
  * Decision L-A: B4 only routes the declaration. It adds no density band, rim
  * polarity or preset value — the light-backdrop optics are measured in B5.

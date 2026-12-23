@@ -36,7 +36,7 @@ candidate's own answers, sittings and timed hours, and nothing is mocked.
 | **错题本 Mistake book** | Wrong answers filed automatically, redos spaced by FSRS, resolved after three correct due-day redos; causes, reflections, AI diagnosis, capture of mistakes made on paper. |
 | **记忆卡片 Flashcards** | FSRS-6 spaced repetition; decks anchored on 考点; AI-generated cards from notes. |
 | **笔记 Notes** | A markdown knowledge workspace with wiki links and backlinks, anchored on the syllabus, with an AI selection toolbar. |
-| **AI 导师 Tutor** | Streaming chat (DeepSeek) that knows the exam date, the targets, what whole papers have yielded, today's plan, the weak points and the notes; replies render markdown and LaTeX. |
+| **小团 Xiaotuan** | The AI study assistant draws on exam dates, targets, mock scores, today's plan, weak points and notes. DeepSeek streams replies with Markdown and LaTeX. |
 | **规划 Plan** | The phases to the exam, the study day divided among the papers with every share explained, this week's hours and whole papers against the plan, the two-day exam timetable — and the calendar. |
 | **学习分析 Analytics** | Score-weighted readiness per paper, practice trend, mistake causes, weakest 考点, time by paper, a study heatmap, AI insights. |
 | **专注 Study timer** | One timer per candidate, on every screen; switching papers saves the running block; a sitting-length block offers to record its score. |

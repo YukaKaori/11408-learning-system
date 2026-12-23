@@ -67,6 +67,41 @@ async function bootStore() {
   return store
 }
 
+describe('Xiaotuan color', () => {
+  beforeEach(() => {
+    vi.unstubAllGlobals()
+    stubBrowser(false, null)
+  })
+
+  it('defaults to pink, previews the selection and reloads it from account preferences', async () => {
+    const store = await bootStore()
+    expect(store.xiaotuanColor).toBe('pink')
+    const api = await import('@/api/modules/preferences')
+    const saved = { theme: 'light', locale: 'zh-CN', dailyGoalMinutes: 480, xiaotuanColor: 'lemon' } as const
+    vi.mocked(api.updatePreferences).mockResolvedValueOnce(saved)
+    const pending = store.updatePreferences({ xiaotuanColor: 'lemon' })
+    expect(store.xiaotuanColor).toBe('lemon')
+    await pending
+    expect(api.updatePreferences).toHaveBeenCalledWith({ xiaotuanColor: 'lemon' })
+
+    const restored = await bootStore()
+    const { getPreferences } = await import('@/api/modules/preferences')
+    vi.mocked(getPreferences).mockResolvedValueOnce(saved)
+    await restored.reconcileFromServer()
+    expect(restored.xiaotuanColor).toBe('lemon')
+  })
+
+  it('restores the last color if saving fails', async () => {
+    const store = await bootStore()
+    const { updatePreferences } = await import('@/api/modules/preferences')
+    vi.mocked(updatePreferences).mockRejectedValueOnce(new Error('offline'))
+    const pending = store.updatePreferences({ xiaotuanColor: 'iris' })
+    expect(store.xiaotuanColor).toBe('iris')
+    await expect(pending).rejects.toThrow('offline')
+    expect(store.xiaotuanColor).toBe('pink')
+  })
+})
+
 describe('app store — theme in system mode', () => {
   beforeEach(() => {
     vi.unstubAllGlobals()

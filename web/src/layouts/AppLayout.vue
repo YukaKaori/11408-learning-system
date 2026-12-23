@@ -92,7 +92,7 @@ const DOCK_ROUTES: ReadonlyArray<{ key: string; icon: IconName; path: string }> 
   { key: 'syllabus', icon: 'network', path: '/syllabus' },
   { key: 'practice', icon: 'pencil-line', path: '/practice' },
   { key: 'mistakes', icon: 'book-x', path: '/mistakes' },
-  { key: 'aiTutor', icon: 'bot', path: '/ai-tutor' },
+  { key: 'aiTutor', icon: 'sparkles', path: '/ai-tutor' },
 ]
 
 /** The sixth item: it summons the existing solid drawer, it does not navigate. */

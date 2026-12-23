@@ -5,6 +5,7 @@ import {
   updatePreferences as updatePreferencesApi,
   type PreferencesDto,
   type UpdatePreferencesPayload,
+  type XiaotuanColor,
 } from '@/api/modules/preferences'
 
 export type ThemeMode = 'light' | 'dark' | 'system'
@@ -34,6 +35,7 @@ export const useAppStore = defineStore('app', {
     themeMode: 'system' as ThemeMode,
     locale: DEFAULT_LOCALE as AppLocale,
     dailyGoalMinutes: DEFAULT_DAILY_GOAL_MINUTES,
+    xiaotuanColor: 'pink' as XiaotuanColor,
     /** Desktop sidebar collapsed to an icon rail. Persisted; irrelevant on mobile (drawer). */
     sidebarCollapsed: false,
     /**
@@ -102,6 +104,7 @@ export const useAppStore = defineStore('app', {
       this.setThemeMode(prefs.theme)
       this.setLocale(prefs.locale)
       this.dailyGoalMinutes = prefs.dailyGoalMinutes
+      this.xiaotuanColor = prefs.xiaotuanColor ?? 'pink'
     },
 
     /**
@@ -127,7 +130,16 @@ export const useAppStore = defineStore('app', {
       if (payload.theme) this.setThemeMode(payload.theme)
       if (payload.locale) this.setLocale(payload.locale)
       if (payload.dailyGoalMinutes !== undefined) this.dailyGoalMinutes = payload.dailyGoalMinutes
-      this.applyServerPreferences(await updatePreferencesApi(payload))
+      const previousColor = this.xiaotuanColor
+      if (payload.xiaotuanColor) this.xiaotuanColor = payload.xiaotuanColor
+      try {
+        this.applyServerPreferences(await updatePreferencesApi(payload))
+      } catch (error) {
+        if (payload.xiaotuanColor && this.xiaotuanColor === payload.xiaotuanColor) {
+          this.xiaotuanColor = previousColor
+        }
+        throw error
+      }
     },
   },
 })

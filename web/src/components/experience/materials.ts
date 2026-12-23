@@ -29,10 +29,9 @@ export type MaterialPreset = (typeof MATERIAL_PRESETS)[number]
  * `data-material-backdrop` and never sampled.
  *
  * Theme ≠ backdrop. The theme styles the app and the environment; the
- * declaration styles the material. The Login stage is `dark` in both themes
- * (its dusk dims where the glass stands) except its two daylight galleries,
- * the Product and Sponsor rooms, which are `light` in both; the authenticated
- * shell derives it from the theme because there the content is the backdrop.
+ * declaration styles the material. Login follows the active wallpaper.
+ * Product and Sponsor stay light in both themes. The authenticated shell
+ * follows the theme because its content is the backdrop.
  * A stage that declares nothing falls back to the theme (`tokens.css`).
  */
 export const MATERIAL_BACKDROPS = ['dark', 'light'] as const

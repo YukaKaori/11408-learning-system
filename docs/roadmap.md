@@ -1,5 +1,8 @@
 # Roadmap — 11408 Learning System
 
+See the [毕设路线图](graduation-roadmap.md) for Xiaotuan’s current integration
+and the proposed graduation project scope across these milestones.
+
 **Canonical as of 2026-10-03; M2 updated 2026-10-16; carry-forward 2026-10-23, verified 2026-10-27 (M3 not started).** This replaces the general-purpose "AI Learning
 Platform" roadmap (Phases 15–28), archived at
 [`archive/roadmap-ai-learning-platform.md`](archive/roadmap-ai-learning-platform.md).

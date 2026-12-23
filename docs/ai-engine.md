@@ -1,5 +1,12 @@
 # AI Learning Engine
 
+**小团 (Xiaotuan)** is the study assistant. `PromptTemplate` adds the shared
+identity to chat, explanations, mistake analysis, suggestions and progress
+reports. JSON generators, summaries and note transformations keep their
+own output contracts. `XiaotuanAvatar.vue` follows each reply from waiting
+for the first token to streaming and back to idle. See the
+[artwork guide](../web/src/assets/xiaotuan/README.md) for filenames and fallbacks.
+
 > **2026-09 — the 11408 transformation.** The engine now tutors an 11408
 > candidate: every call is grounded in the exam countdown, a syllabus scope,
 > the candidate's diagnosis in that scope and their own notes, materials and
