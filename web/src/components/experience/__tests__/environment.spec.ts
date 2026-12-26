@@ -2,10 +2,11 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { crest, nextShot, shots } from '../arcFilm'
 
 /**
- * Login uses one theme-specific image beneath the refraction canvas and
- * glass controls. The welcome hero keeps its separate daylight artwork.
+ * Login uses a theme-specific image sequence beneath the glass controls.
+ * The welcome hero keeps its separate daylight artwork.
  */
 const SRC = fileURLToPath(new URL('../../..', import.meta.url))
 const read = (path: string) => readFileSync(join(SRC, path), 'utf8')
@@ -35,13 +36,14 @@ describe('the Login stage is a layered environment', () => {
   const login = read(LOGIN)
   const markup = template(login)
 
-  it('switches the single wallpaper under the wake with the resolved theme', () => {
+  it('pairs the current theme with one still and suspends refraction during a cut', () => {
     expect(markup).toContain('class="stage-wallpaper"')
-    expect(markup).toContain('<RefractionField')
-    expect(login).toContain('appStore.isDark ? darkWallpaper : lightWallpaper')
+    expect(markup).toMatch(/<RefractionField\s+v-if="!crossing/)
+    expect(login).toMatch(/useArcFilm\(\s*\(\) => appStore.isDark/)
+    expect(markup).toContain('class="stage-wallpaper__art arc-light"')
     expect(markup.match(/:src="wallpaper"/g)).toHaveLength(1)
     expect(markup).toContain('ref="wallpaperRef"')
-    // nothing dims or drifts over the picture
+    // Older atmosphere layers should not obscure the matched horizon.
     for (const retired of ['stage-atmosphere', 'stage-ambient', 'ambient-pool', 'stage-lotus']) {
       expect(login, retired).not.toContain(retired)
     }
@@ -90,22 +92,22 @@ describe('the Login stage is a layered environment', () => {
     expect(block('.stage-wallpaper__art')).toContain('object-position: var(--wallpaper-x, 50%) var(--wallpaper-y, 50%);')
   })
 
-  it('every stage shape keeps a flower in view: portrait stages crop the left edge, phone-shaped ones wear the crown', () => {
+  it('keeps the glint on the left in portrait compositions', () => {
     const css = styles(login)
-    expect(css).toMatch(/@media \(max-aspect-ratio: 6\/5\) \{\s*\.stage-wallpaper \{[^}]*bottom: -14%;[^}]*--wallpaper-x: 10%;/)
+    expect(css).toMatch(/@media \(max-aspect-ratio: 6\/5\) \{\s*\.stage-wallpaper \{[^}]*--wallpaper-x: 26%;/)
     // the frame is the stage: the plate's box is exactly what is shown
     expect(css).toMatch(/\.stage-wallpaper \{[^}]*inset: 0;/)
   })
 
-  it('a phone-shaped stage frames the pair above the form and fades into the matching sky', () => {
+  it('frames the arc above the phone form and restores the full height in preview', () => {
     const css = styles(login)
     const at = css.indexOf('@media (max-width: 640px), (max-aspect-ratio: 3/5) {')
     expect(at).toBeGreaterThan(-1)
     const crown = css.slice(at, css.indexOf('@media (forced-colors: active)'))
-    // Keep the two mascots on the right visible in the top band.
     expect(crown).toMatch(
-      /\.stage-wallpaper \{[^}]*inset: -3dvh 0 auto;[^}]*height: clamp\(210px, 30dvh, 320px\);[^}]*mask-image: linear-gradient\(to bottom, black 50%, transparent\);[^}]*--wallpaper-x: 100%;[^}]*--wallpaper-y: 45%;/,
+      /\.stage-wallpaper \{[^}]*inset: -7dvh 0 auto;[^}]*height: clamp\(210px, 30dvh, 320px\);[^}]*mask-image: linear-gradient\(to bottom, black 50%, transparent\);[^}]*--wallpaper-x: 30%;[^}]*--wallpaper-y: 45%;/,
     )
+    expect(crown).toMatch(/\.is-preview \.stage-wallpaper \{[^}]*height: 100%;[^}]*mask-image: none;/)
     // into the picture's sky above and its mean below — tokens, never a white veil
     expect(crown).toMatch(
       /\.login-stage \{[^}]*background-image: linear-gradient\(to bottom, var\(--login-sky\) 30%, var\(--login-field\)\);/,
@@ -130,12 +132,26 @@ describe('the Login stage is a layered environment', () => {
     expect(read('styles/tokens.css')).not.toMatch(/--environment-wake-(daylight|strength)/)
   })
 
-  it('keeps both Xiaotuan WebPs separate from the welcome artwork', () => {
-    for (const theme of ['light', 'dark']) {
-      const file = `images/xiaotuan-login-${theme}.webp`
-      expect(login).toContain(file)
-      expect(existsSync(join(SRC, '../public', file))).toBe(true)
+  it('aligns each of the four silhouettes and returns to the opening macro shot', () => {
+    expect(shots.map(nextShot)).toEqual(['paper', 'porcelain', 'glass', 'petal'])
+    for (const shot of shots) {
+      expect(Math.abs(crest(shot, 350) - 501)).toBeLessThan(20)
+      expect(Math.abs(crest(shot, 836) - 450)).toBeLessThan(10)
+      expect(Math.min(crest(shot, 0), crest(shot, 1672))).toBeGreaterThan(610)
+      for (let x = 209; x < 1672; x += 209) {
+        expect(Math.abs(crest(shot, x - 1) - crest(shot, x + 1))).toBeLessThan(1.5)
+      }
     }
+  })
+
+  it('ships a light and dark WebP for each shot independently of the welcome artwork', () => {
+    for (const shot of shots) {
+      for (const theme of ['light', 'dark']) {
+        const file = join(SRC, '../public/images/arc', `${shot}-${theme}.webp`)
+        expect(readFileSync(file).toString('ascii', 8, 12)).toBe('WEBP')
+      }
+    }
+    expect(login).not.toContain('xiaotuan-login')
     expect(login).not.toContain('welcome-bg')
     expect(existsSync(join(SRC, '../public/images/welcome-bg.png'))).toBe(true)
     expect(existsSync(join(SRC, '../public/images/welcome-bg.webp'))).toBe(true)

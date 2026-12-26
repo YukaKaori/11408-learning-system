@@ -6,8 +6,11 @@ import { ApiError } from '@/api/types'
 import { useAuthStore } from '@/stores/auth'
 import { useAppStore, type ThemeMode } from '@/stores/app'
 import { useGlassSpotlight } from '@/composables/useGlassSpotlight'
+import { useArcFilm } from '@/composables/useArcFilm'
+import { shots } from '@/components/experience/arcFilm'
 import {
   AppButton,
+  AppIcon,
   AppInput,
   GlassDock,
   GlassSurface,
@@ -17,10 +20,6 @@ import {
 } from '@/components'
 import type { DockItem, IconName } from '@/components'
 import type { MaterialBackdrop } from '@/components/experience/materials'
-
-// The same image element feeds the CSS background and the refraction canvas.
-const lightWallpaper = `${import.meta.env.BASE_URL}images/xiaotuan-login-light.webp`
-const darkWallpaper = `${import.meta.env.BASE_URL}images/xiaotuan-login-dark.webp`
 
 const { t } = useI18n()
 const route = useRoute()
@@ -94,8 +93,18 @@ function onDockNavigate(target: string) {
   gallery.value = target as GalleryName
 }
 
+const preview = ref(false)
+const typing = ref(false)
+function onFormFocus(event: FocusEvent) {
+  typing.value = event.target instanceof HTMLInputElement && event.target.type !== 'checkbox'
+}
+
+const { wallpaper, canvas, shot, paused, reduced, crossing, choose } = useArcFilm(
+  () => appStore.isDark,
+  () => gallery.value === 'login' && !typing.value,
+)
+
 // The two galleries have their own light surfaces, even on a dark login screen.
-const wallpaper = computed(() => (appStore.isDark ? darkWallpaper : lightWallpaper))
 const stageBackdrop = computed<MaterialBackdrop>(() =>
   gallery.value === 'login' && appStore.isDark ? 'dark' : 'light',
 )
@@ -182,7 +191,13 @@ function toggleLocale() {
 </script>
 
 <template>
-  <main ref="stageRef" class="login-stage" :data-material-backdrop="stageBackdrop">
+  <main
+    ref="stageRef"
+    class="login-stage"
+    :class="{ 'is-preview': preview }"
+    :data-material-backdrop="stageBackdrop"
+    @keydown.esc="preview = false"
+  >
     <div class="stage-wallpaper" aria-hidden="true">
       <img
         ref="wallpaperRef"
@@ -192,8 +207,16 @@ function toggleLocale() {
         decoding="async"
         fetchpriority="high"
       />
+      <canvas
+        v-if="!reduced"
+        ref="canvas"
+        class="stage-wallpaper__art arc-light"
+        width="1672"
+        height="941"
+      ></canvas>
     </div>
     <RefractionField
+      v-if="!crossing && !preview && !paused"
       :light="spotlight"
       :stage="stageRef"
       :layers="wallpaperLayers"
@@ -201,33 +224,76 @@ function toggleLocale() {
       :active="gallery === 'login'"
     />
 
+    <div v-if="gallery === 'login'" class="arc-toolbar" role="group" :aria-label="t('arc.title')">
+      <button
+        v-for="name in shots"
+        :key="name"
+        type="button"
+        class="arc-step"
+        :title="t(`arc.${name}`)"
+        :aria-label="t(`arc.${name}`)"
+        :aria-pressed="name === shot"
+        @click="choose(name)"
+      ></button>
+      <button
+        v-if="!reduced"
+        type="button"
+        :title="t(paused ? 'arc.play' : 'arc.pause')"
+        :aria-label="t(paused ? 'arc.play' : 'arc.pause')"
+        @click="paused = !paused"
+      >
+        <AppIcon :name="paused ? 'play' : 'pause'" :size="16" />
+      </button>
+      <button
+        type="button"
+        :aria-pressed="preview"
+        :title="t(preview ? 'arc.back' : 'arc.preview')"
+        :aria-label="t(preview ? 'arc.back' : 'arc.preview')"
+        @click="preview = !preview"
+      >
+        <AppIcon :name="preview ? 'shrink' : 'expand'" :size="17" />
+      </button>
+    </div>
+
     <GlassSurface
       ref="cardRef"
       class="login-card"
       material="hero"
       :class="{ 'is-recessed': gallery !== 'login' }"
-      :inert="gallery !== 'login'"
+      :inert="gallery !== 'login' || preview"
       width="100%"
       height="auto"
       :border-width="0.12"
       :blur="10"
       :opacity="0.97"
-      :displace="0.5"
-      :background-opacity="0.1"
-      :saturation="1.15"
-      :distortion-scale="-110"
+      :displace="14"
+      :background-opacity="0.27"
+      :saturation="1.05"
+      :distortion-scale="-92"
       :red-offset="0"
       :green-offset="5"
       :blue-offset="10"
     >
       <section class="card-body glass-material" :aria-label="t('auth.login.title')">
         <header class="login-header">
-          <span class="brand-mark" aria-hidden="true"></span>
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="1.6">
+              <path d="M-1 30Q22 12 45 30" />
+              <path d="M-1 35Q22 17 45 35" opacity=".5" />
+              <circle cx="15" cy="15" r="3" fill="currentColor" stroke="none" />
+            </svg>
+          </span>
           <h1 class="login-title">{{ t('app.name') }}</h1>
           <p class="login-subtitle">{{ t('auth.login.subtitle') }}</p>
         </header>
 
-        <form class="login-form" novalidate @submit.prevent="submit">
+        <form
+          class="login-form"
+          novalidate
+          @focusin="onFormFocus"
+          @focusout="typing = false"
+          @submit.prevent="submit"
+        >
           <AppInput
             v-model="form.usernameOrEmail"
             :label="t('auth.login.usernameOrEmail')"
@@ -387,6 +453,81 @@ function toggleLocale() {
   object-position: var(--wallpaper-x, 50%) var(--wallpaper-y, 50%);
 }
 
+.arc-light {
+  position: absolute;
+  inset: 0;
+}
+
+.arc-toolbar {
+  position: absolute;
+  z-index: 3;
+  top: max(var(--space-3), env(safe-area-inset-top));
+  right: max(var(--space-4), env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  color: var(--landing-ink);
+  border: 1px solid var(--landing-line);
+  border-radius: var(--radius-full);
+  background: color-mix(in oklch, var(--landing-paper) 62%, transparent);
+  padding-inline: var(--space-2);
+}
+
+.login-stage[data-material-backdrop='dark'] .arc-toolbar {
+  color: var(--landing-paper);
+  border-color: color-mix(in oklch, currentColor 20%, transparent);
+  background: color-mix(in oklch, var(--login-field) 64%, transparent);
+}
+
+.arc-toolbar button {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: var(--radius-full);
+  color: inherit;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.arc-toolbar button:hover {
+  background: color-mix(in oklch, currentColor 10%, transparent);
+}
+
+.arc-toolbar button:focus-visible {
+  outline: 2px solid currentColor;
+}
+
+.arc-toolbar .arc-step {
+  width: 26px;
+}
+
+.arc-step::before {
+  content: '';
+  width: 5px;
+  height: 5px;
+  border-radius: var(--radius-full);
+  background: currentColor;
+  opacity: 0.48;
+}
+
+.arc-step[aria-pressed='true']::before {
+  width: 18px;
+  opacity: 1;
+}
+
+.login-stage.is-preview {
+  position: fixed;
+  inset: 0;
+}
+
+.is-preview .login-card,
+.is-preview .dock-anchor,
+.is-preview .stage-colophon {
+  visibility: hidden;
+}
+
 /* The sign-in slab uses the hero preset for both wallpaper polarities. */
 .login-card {
   position: relative;
@@ -430,6 +571,8 @@ function toggleLocale() {
 }
 
 .brand-mark {
+  overflow: hidden;
+  color: var(--landing-paper);
   width: 44px;
   height: 44px;
   margin-bottom: var(--space-2);
@@ -587,6 +730,21 @@ function toggleLocale() {
   transition: opacity 500ms var(--ease-out);
 }
 
+@media (min-width: 641px) and (max-height: 760px) {
+  .login-stage {
+    padding-block: var(--space-4);
+  }
+
+  .card-body {
+    padding-block: var(--space-6) var(--space-4);
+  }
+
+  .login-footer {
+    margin-top: var(--space-4);
+    padding-top: var(--space-3);
+  }
+}
+
 @media (max-width: 640px) {
   .login-stage {
     padding: var(--space-4);
@@ -597,23 +755,14 @@ function toggleLocale() {
   }
 }
 
-/* Balance the two groups of faces on narrower landscape screens. */
-@media (max-aspect-ratio: 3/2) {
-  .stage-wallpaper {
-    --wallpaper-x: 57%;
-  }
-}
-
-/* Keep the reading mascot visible on portrait tablets. */
+/* Favour the glint on the left when the full arc cannot fit. */
 @media (max-aspect-ratio: 6/5) {
   .stage-wallpaper {
-    bottom: -14%;
-    --wallpaper-x: 10%;
+    --wallpaper-x: 26%;
   }
 }
 
-/* On phones, keep the pair on the right above the form and fade the
-   picture into the sky. The refraction canvas is disabled at this size. */
+/* On phones the arc clears the form. Preview restores the entire picture. */
 @media (max-width: 640px), (max-aspect-ratio: 3/5) {
   .login-stage {
     grid-template-rows:
@@ -626,11 +775,18 @@ function toggleLocale() {
   }
 
   .stage-wallpaper {
-    inset: -3dvh 0 auto;
+    inset: -7dvh 0 auto;
     height: clamp(210px, 30dvh, 320px);
     mask-image: linear-gradient(to bottom, black 50%, transparent);
-    --wallpaper-x: 100%;
+    --wallpaper-x: 30%;
     --wallpaper-y: 45%;
+  }
+
+  .is-preview .stage-wallpaper {
+    inset: 0;
+    height: 100%;
+    mask-image: none;
+    --wallpaper-x: 23%;
   }
 }
 
@@ -646,6 +802,10 @@ function toggleLocale() {
 
   .login-stage {
     background-image: none;
+  }
+
+  .login-stage:not(.is-preview) .arc-toolbar {
+    display: none;
   }
 }
 </style>

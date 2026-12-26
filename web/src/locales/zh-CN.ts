@@ -1376,6 +1376,17 @@ export default {
       action: '开始今天',
     },
   },
+  arc: {
+    title: '学习的弧度',
+    petal: '花瓣 · 初绽',
+    paper: '书页 · 求知',
+    porcelain: '素瓷 · 静思',
+    glass: '玻璃 · 澄明',
+    pause: '暂停壁纸',
+    play: '播放壁纸',
+    preview: '欣赏完整壁纸',
+    back: '返回登录',
+  },
   auth: {
     login: {
       title: '登录',

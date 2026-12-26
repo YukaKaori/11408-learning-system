@@ -1389,6 +1389,17 @@ const enUS: typeof zhCN = {
       action: 'Start today',
     },
   },
+  arc: {
+    title: 'The Arc of Learning',
+    petal: 'Petal · Awakening',
+    paper: 'Pages · Discovery',
+    porcelain: 'Porcelain · Stillness',
+    glass: 'Glass · Clarity',
+    pause: 'Pause wallpaper',
+    play: 'Play wallpaper',
+    preview: 'View full wallpaper',
+    back: 'Back to login',
+  },
   auth: {
     login: {
       title: 'Sign in',
