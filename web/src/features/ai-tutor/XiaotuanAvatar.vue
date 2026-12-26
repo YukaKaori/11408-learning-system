@@ -43,6 +43,7 @@ const state = computed(() => {
       v-if="image"
       :key="image"
       :src="image"
+      draggable="false"
       alt=""
       referrerpolicy="no-referrer"
       @error="onImageError"

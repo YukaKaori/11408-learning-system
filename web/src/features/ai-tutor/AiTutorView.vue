@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { AppButton, AppDialog, AppEmpty, AppIcon, AppSearch, AppSkeleton, AppTooltip } from '@/components'
@@ -17,7 +17,7 @@ import { useSyllabusStore } from '@/stores/syllabus'
 import KnowledgePicker from '@/features/syllabus/components/KnowledgePicker.vue'
 import { paperAccentColor } from '@/features/syllabus/papers'
 import { subjectOfCode } from '@/features/syllabus/syllabusIndex'
-import { ServerSseChatProvider, type ChatProvider } from './provider'
+import { chatIssue, ServerSseChatProvider, type ChatProvider } from './provider'
 import type { ChatMessage, Conversation } from './types'
 import XiaotuanAvatar from './XiaotuanAvatar.vue'
 
@@ -95,6 +95,7 @@ async function loadDetail(id: string) {
       id: message.id,
       role: message.role === 'assistant' ? 'assistant' : 'user',
       content: message.content,
+      issue: message.truncated ? 'companion.interrupted' : undefined,
       createdAt: message.createdAt,
     }))
   } catch (error) {
@@ -137,6 +138,13 @@ const draft = ref('')
 const busy = ref(false)
 const thread = ref<HTMLElement | null>(null)
 let activeProvider: ChatProvider | null = null
+const sendIssue = ref('')
+let stopRequested = false
+let disposed = false
+onBeforeUnmount(() => {
+  disposed = true
+  activeProvider?.cancel?.()
+})
 
 async function scrollToEnd() {
   await nextTick()
@@ -148,12 +156,31 @@ watch(active, scrollToEnd)
 async function send() {
   const content = draft.value.trim()
   if (!content || busy.value) return
+  busy.value = true
+  stopRequested = false
+  sendIssue.value = ''
+  const node = selectedNodeCode.value
   draft.value = ''
 
   let conversation = active.value
   let isNewConversation = false
   if (!conversation) {
-    const created = await createConversation({ nodeCode: selectedNodeCode.value ?? undefined })
+    let created
+    try {
+      created = await createConversation({ nodeCode: node ?? undefined })
+    } catch (error) {
+      sendIssue.value = stopRequested ? 'companion.stopped' : chatIssue(error)
+      draft.value ||= content
+      busy.value = false
+      return
+    }
+    if (disposed) return
+    if (stopRequested) {
+      busy.value = false
+      draft.value ||= content
+      sendIssue.value = 'companion.stopped'
+      return
+    }
     conversation = reactive<Conversation>({
       id: created.id,
       title: created.title,
@@ -187,11 +214,17 @@ async function send() {
     streaming: true,
   })
   conversation.messages.push(reply)
-  busy.value = true
+  if (disposed) return
+  if (stopRequested) {
+    reply.streaming = false
+    reply.issue = 'companion.stopped'
+    busy.value = false
+    return
+  }
 
   // '' clears the scope when the picker was cleared; a re-sent code is an idempotent keep.
   const provider = new ServerSseChatProvider(conversation.id, {
-    nodeCode: selectedNodeCode.value ?? '',
+    nodeCode: node ?? '',
   })
   activeProvider = provider
   try {
@@ -200,17 +233,14 @@ async function send() {
       await scrollToEnd()
     }
   } catch (error) {
-    if (!reply.content) {
-      reply.content = t('aiTutor.error')
-    }
-    console.error(error)
+    reply.issue = chatIssue(error)
   } finally {
     reply.streaming = false
     conversation.updatedAt = Date.now()
-    conversation.nodeCode = selectedNodeCode.value ?? undefined
+    conversation.nodeCode = node ?? undefined
     busy.value = false
     activeProvider = null
-    if (isNewConversation) {
+    if (isNewConversation && !disposed) {
       getConversation(conversation.id)
         .then((detail) => {
           if (conversation) conversation.title = detail.title
@@ -221,6 +251,7 @@ async function send() {
 }
 
 function stopGenerating() {
+  stopRequested = true
   activeProvider?.cancel?.()
 }
 
@@ -399,6 +430,7 @@ async function confirmDelete() {
                 <template v-else>
                   <RichText :source="message.content" />
                   <span v-if="message.streaming" class="caret"></span>
+                  <p v-if="message.issue" role="status">{{ t(message.issue) }}</p>
                 </template>
               </div>
               <div v-else class="message-content">{{ message.content }}</div>
@@ -408,6 +440,7 @@ async function confirmDelete() {
       </div>
 
       <div class="composer">
+        <p v-if="sendIssue" role="alert">{{ t(sendIssue) }}</p>
         <div class="composer-context">
           <KnowledgePicker
             v-model="selectedNodeCode"

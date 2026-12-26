@@ -127,6 +127,8 @@ const props = withDefaults(
      * never touched). Off by default; reduced motion freezes it globally.
      */
     surfaceFlow?: boolean
+    /** Keep the full pane frosted and move only a small masked refraction. */
+    localRefraction?: boolean
   }>(),
   {
     width: 200,
@@ -147,6 +149,7 @@ const props = withDefaults(
     yChannel: 'G',
     mixBlendMode: 'difference',
     surfaceFlow: false,
+    localRefraction: false,
   },
 )
 
@@ -229,7 +232,13 @@ defineExpose({ element: containerRef })
 </script>
 
 <template>
-  <div ref="containerRef" class="glass-surface" :data-material="material" :style="containerStyle">
+  <div
+    ref="containerRef"
+    class="glass-surface"
+    :class="{ 'glass-surface--local': localRefraction }"
+    :data-material="material"
+    :style="containerStyle"
+  >
     <svg class="glass-surface__filter" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
       <defs>
         <filter
@@ -340,6 +349,10 @@ defineExpose({ element: containerRef })
       </defs>
     </svg>
 
+    <template v-if="localRefraction">
+      <div class="glass-surface__frost" aria-hidden="true"></div>
+      <div class="glass-surface__lens" aria-hidden="true"></div>
+    </template>
     <div class="glass-surface__light" aria-hidden="true"></div>
     <div class="glass-surface__depth" aria-hidden="true"></div>
     <div class="glass-surface__fresnel" aria-hidden="true"></div>
@@ -469,6 +482,48 @@ html[data-glass-tier='refract'] [data-material-backdrop='light'] .glass-surface 
  */
 html[data-glass-tier='refract'] .glass-surface[data-material='floating'] {
   backdrop-filter: var(--filter-id-mono) saturate(var(--glass-saturation, 1));
+}
+
+/* Keep both samples in the same backdrop. Filtering the parent would isolate
+   the lens from the scene. Other tiers retain their static diffuse/dense pane. */
+.glass-surface__frost,
+.glass-surface__lens {
+  display: none;
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+html[data-glass-tier='refract'] .glass-surface.glass-surface--local[data-material] {
+  backdrop-filter: none;
+}
+
+html[data-glass-tier='refract'] .glass-surface__frost {
+  display: block;
+  backdrop-filter: blur(8px) saturate(var(--glass-saturation, 1));
+}
+
+@media (hover: hover) and (pointer: fine) and (min-width: 641px) and (prefers-reduced-motion: no-preference) {
+  html[data-glass-tier='refract'] .glass-surface__lens {
+    display: block;
+    transform: translate(calc(var(--dock-light-x) - 50%), calc(var(--dock-light-y) - 50%));
+  }
+
+  /* Sample the already diffused scene through the existing single-channel
+     map. The soft mask fades the bend to zero well before the patch edge. */
+  .glass-surface__lens::before {
+    content: '';
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 208px;
+    height: 112px;
+    transform: translate(-50%, -50%);
+    backdrop-filter: var(--filter-id-mono);
+    mask-image: radial-gradient(ellipse closest-side, black 12%, transparent 100%);
+    opacity: calc(0.72 * var(--dock-light-strength, 0));
+  }
 }
 
 /*
@@ -712,6 +767,139 @@ html[data-glass-tier='dense'] .glass-surface {
   .glass-surface__fresnel {
     display: none;
   }
+}
+
+/* Study controls float above neutral paper. A broad, low-energy reflection
+   follows the pointer inside the control, never across the document. */
+html:not([data-glass-tier='dense']) .study-glass:not([data-study='rail']) {
+  --study-edge: light-dark(white, color-mix(in oklch, white 32%, transparent));
+  --study-body: color-mix(in oklch, var(--color-surface) 79%, transparent);
+  background:
+    linear-gradient(133deg, color-mix(in oklch, var(--study-edge) 38%, transparent), transparent 42%),
+    var(--study-body);
+  box-shadow:
+    inset 0 1px 1px var(--study-edge),
+    inset 0 -1px 1px color-mix(in oklch, var(--color-primary) 14%, transparent),
+    0 0 0 1px color-mix(in oklch, var(--color-text) 7%, transparent),
+    0 10px 32px -12px color-mix(in oklch, var(--landing-ink) 22%, transparent);
+}
+
+html:not([data-glass-tier='dense']) .study-glass .glass-surface__depth {
+  display: none;
+}
+
+html:not([data-glass-tier='dense']) .study-glass:not([data-study='rail'])::after {
+  opacity: 1;
+  box-shadow:
+    inset 1px 0 0 color-mix(in oklch, var(--study-edge) 75%, transparent),
+    inset -1px -1px 0 color-mix(in oklch, var(--study-edge) 38%, transparent);
+}
+
+html:not([data-glass-tier='dense']) .study-glass:not([data-study='rail'])::before {
+  opacity: 1;
+  background:
+    radial-gradient(ellipse 320px 155px at var(--dock-light-x, 50%) var(--dock-light-y, 50%),
+      color-mix(in oklch, var(--study-edge) calc(var(--dock-light-strength, 0) * 52%), transparent),
+      transparent),
+    linear-gradient(155deg, var(--color-primary-soft), transparent 28%, transparent 70%, var(--color-info-soft));
+}
+
+.study-glass .glass-surface__content {
+  padding: 0;
+  display: block;
+}
+
+.study-glass[data-study='rail'] {
+  --dock-light-x: 50%;
+  --dock-light-y: 50%;
+  --dock-light-strength: 0;
+}
+
+.study-glass[data-study='rail'] .glass-surface__content {
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
+}
+
+html:not([data-glass-tier='dense']) .study-glass[data-study='rail'] .glass-surface__light {
+  background:
+    radial-gradient(ellipse 110px 78px at var(--dock-light-x) var(--dock-light-y),
+      color-mix(in srgb, white 16%, transparent), transparent),
+    radial-gradient(ellipse 2px 148px at 0 var(--dock-light-y),
+      color-mix(in srgb, white 66%, transparent), transparent),
+    radial-gradient(ellipse 2px 106px at 100% var(--dock-light-y),
+      color-mix(in srgb, white 22%, transparent), transparent);
+  opacity: var(--dock-light-strength);
+}
+
+html[data-glass-tier='dense'] .glass-surface.study-glass {
+  background: var(--color-surface);
+  box-shadow: inset 0 0 0 1px var(--color-border-strong);
+}
+
+html[data-glass-tier='dense'] .study-glass .glass-surface__depth,
+html[data-glass-tier='dense'] .study-glass .glass-surface__fresnel,
+html[data-glass-tier='dense'] .study-glass::before,
+html[data-glass-tier='dense'] .study-glass::after {
+  display: none;
+}
+
+/* The Arc scene and study navigation share one frost, rim and shadow. */
+html:not([data-glass-tier='dense']) .arc-navigation .glass-surface,
+html:not([data-glass-tier='dense']) .login-stage .glass-surface {
+  --arc-reflection: light-dark(white, var(--landing-ink));
+  --arc-rim: light-dark(rgb(255 255 255 / 86%), rgb(255 255 255 / 42%));
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--arc-reflection) calc(var(--glass-frost) * 135%), transparent),
+    color-mix(in srgb, var(--arc-reflection) calc(var(--glass-frost) * 76%), transparent) 66%,
+    color-mix(in srgb, var(--arc-reflection) calc(var(--glass-frost) * 104%), transparent)
+  );
+  box-shadow:
+    0 2px 6px color-mix(in srgb, var(--landing-ink) 4%, transparent),
+    0 16px 46px -16px color-mix(in srgb, var(--landing-ink) 23%, transparent);
+}
+
+html:not([data-glass-tier='dense']) .arc-navigation .glass-surface__depth,
+html:not([data-glass-tier='dense']) .login-stage .glass-surface__depth {
+  display: none;
+}
+
+html:not([data-glass-tier='dense']) .arc-navigation .glass-surface::before,
+html:not([data-glass-tier='dense']) .login-stage .glass-surface::before {
+  background:
+    radial-gradient(105% 42% at 6% -5%, rgb(255 255 255 / 24%), transparent 70%),
+    radial-gradient(76% 36% at 95% 116%, rgb(255 255 255 / 22%), transparent);
+  box-shadow: inset 0 0 12px -5px var(--arc-rim);
+}
+
+html:not([data-glass-tier='dense']) .arc-navigation .glass-surface::after,
+html:not([data-glass-tier='dense']) .login-stage .glass-surface::after {
+  box-shadow: inset 0 0 0 1px var(--arc-rim);
+  opacity: 1;
+}
+
+@supports (mask-composite: exclude) {
+  html:not([data-glass-tier='dense']) .arc-navigation .glass-surface::after,
+  html:not([data-glass-tier='dense']) .login-stage .glass-surface::after {
+    padding: 1px;
+    box-shadow: none;
+    background: linear-gradient(
+      145deg,
+      var(--arc-rim),
+      color-mix(in srgb, var(--arc-rim) 36%, transparent) 46%,
+      color-mix(in srgb, var(--arc-rim) 18%, transparent) 68%,
+      var(--arc-rim)
+    );
+    mask: linear-gradient(white 0 0) content-box, linear-gradient(white 0 0);
+    mask-composite: exclude;
+  }
+}
+
+html:not([data-glass-tier='dense']) .arc-navigation .glass-surface__fresnel,
+html:not([data-glass-tier='dense']) .login-stage .glass-surface__fresnel {
+  padding: 1px;
+  opacity: calc(0.28 + var(--glass-proximity, 0) * 0.64 + var(--glass-focus, 0) * 0.08);
 }
 
 /*

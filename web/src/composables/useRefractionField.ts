@@ -40,8 +40,8 @@ import { MAP_SETTLE_DELAY } from '@/components/experience/displacementMap'
 
 /** The wake's parameters. Lengths are CSS px. */
 export const WAKE = {
-  /** the lens on the pointer: its nominal radius */
-  headRadius: 60,
+  /** A small area around the pointer, with a nominal peak bend under 5px. */
+  headRadius: 48,
   /** ms — a stroke's lens forms this quickly (a lens forming, not a switch) */
   headAttack: 70,
   /** a new lens starts this far into its forming, so it is there in its very first frame */
@@ -65,7 +65,7 @@ export const WAKE = {
   /** residue radius as a fraction of the head's: seeded in [min, max] */
   residueScale: [0.52, 0.76] as const,
   /** residue presence at birth: seeded in [min, max] */
-  residueWeight: [0.5, 0.72] as const,
+  residueWeight: [0.22, 0.34] as const,
   /** a residue lens widens by this fraction of its radius as it relaxes */
   spread: 0.2,
   /** presence falls as (1 − age)^decay */
@@ -74,12 +74,12 @@ export const WAKE = {
   maxDrops: 32,
 
   /** peak displacement, as a fraction of a lens's radius */
-  refraction: 0.3,
+  refraction: 0.1,
   /** displacement profile ρ^rise · (1 − ρ^fall), normalised to a peak of 1 */
   rise: 2,
   fall: 5,
   /** in the rim band, red bends (1 − d) and blue (1 + d) times as far as green */
-  dispersion: 0.07,
+  dispersion: 0.015,
 
   /** the organic edge: radius × (1 + Σ a·cos(kθ + φ)), k = 2 and 3 */
   edgeAmplitudes: [0.07, 0.045] as const,
@@ -963,11 +963,7 @@ export function workingDpr(deviceRatio: number, width: number, height: number): 
  * spotlight's two questions — and a wallpaper to bend: under forced colours
  * the stage hides it (`LoginView`), so there is nothing for a lens to re-draw.
  *
- * Nor on a phone-shaped stage (2026-10-23): there the stage shows the picture
- * as a crown band dissolving into an authored field (`LoginView`) — a mask
- * and a gradient the plate does not reproduce, so a lens would bend a picture
- * that is not on screen. Phones never had a wake (no fine pointer); this keeps
- * a narrow desktop window from drawing one. The query is the stage's own.
+ * Keep the portrait composition static even on narrow windows with a mouse.
  */
 export const WAKE_QUERIES = {
   pointer: '(hover: hover) and (pointer: fine)',

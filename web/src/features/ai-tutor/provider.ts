@@ -25,6 +25,30 @@ export interface ChatProvider {
 // `api/sse.ts`, shared with the Notes selection toolbar (Phase 16 Step 5).
 export { AiStreamError }
 
+// Never expose an upstream response body or API key in either chat surface.
+const issueKeys: Record<number, string> = {
+  190000: 'unconfigured',
+  190001: 'unavailable',
+  190002: 'timeout',
+  190003: 'auth',
+  190004: 'limited',
+  190005: 'quota',
+  190006: 'model',
+  190007: 'interrupted',
+  190008: 'long',
+  190010: 'missing',
+  190011: 'missing',
+  429: 'limited',
+  504: 'timeout',
+  401: 'session',
+}
+
+export function chatIssue(error: unknown) {
+  if (error instanceof Error && error.name === 'AbortError') return 'companion.stopped'
+  const code = error && typeof error === 'object' && 'code' in error ? Number(error.code) : -1
+  return 'companion.' + (issueKeys[code] ?? 'unavailable')
+}
+
 /**
  * Real chat provider — POSTs the latest user message to the AI Tutor's
  * streaming endpoint and yields token deltas as they arrive over SSE.
@@ -52,23 +76,48 @@ export class ServerSseChatProvider implements ChatProvider {
       nodeCode: this.context.nodeCode,
     }
 
-    this.abortController = new AbortController()
-    const reader = await openSseStream(
-      `/v1/ai/conversations/${this.conversationId}/messages`,
-      payload,
-      this.abortController.signal,
-    )
+    const controller = new AbortController()
+    this.abortController = controller
+    let timedOut = false
+    let received = false
+    function expire() {
+      timedOut = true
+      controller.abort()
+    }
+    // Bound both the wait for text and the entire turn, including the POST.
+    const total = setTimeout(expire, 270_000)
+    let idle = setTimeout(expire, 65_000)
     try {
+      const reader = await openSseStream(
+        `/v1/ai/conversations/${this.conversationId}/messages`,
+        payload,
+        controller.signal,
+      )
       for await (const event of parseSseStream(reader)) {
         if (event.event === 'token') {
+          if (!event.data) continue
+          if (event.data.trim()) {
+            received = true
+            clearTimeout(idle)
+            idle = setTimeout(expire, 65_000)
+          }
           yield event.data
         } else if (event.event === 'error') {
           throw parseStreamError(event.data)
         } else if (event.event === 'done') {
+          if (event.data === 'cancelled') throw new DOMException('Cancelled', 'AbortError')
+          if (!received || event.data === 'length') break
           return
         }
       }
+      throw new AiStreamError(190007, 'Incomplete AI reply')
+    } catch (error) {
+      if (timedOut) throw new AiStreamError(190002, 'AI stream timeout')
+      throw error
     } finally {
+      clearTimeout(total)
+      clearTimeout(idle)
+      controller.abort()
       this.abortController = null
     }
   }

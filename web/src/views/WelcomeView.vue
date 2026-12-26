@@ -5,6 +5,9 @@ import { useI18n } from 'vue-i18n'
 import { AppButton, AppCard, AppIcon, GlassScene } from '@/components'
 import type { IconName } from '@/components'
 import { useScrollReveal } from '@/composables/useScrollReveal'
+import { useAppStore } from '@/stores/app'
+import { useAuthStore } from '@/stores/auth'
+import XiaotuanWindow from '@/features/ai-tutor/XiaotuanWindow.vue'
 
 // The bridge between authentication and the workspace: a cinematic,
 // full-screen continuation of the login scene. Content is declared as
@@ -12,6 +15,8 @@ import { useScrollReveal } from '@/composables/useScrollReveal'
 
 const { t } = useI18n()
 const router = useRouter()
+const appStore = useAppStore()
+const auth = useAuthStore()
 
 const philosophyItems: Array<{ key: string; icon: IconName }> = [
   { key: 'tutor', icon: 'sparkles' },
@@ -85,7 +90,8 @@ onBeforeUnmount(() => window.removeEventListener('scroll', onScroll))
 </script>
 
 <template>
-  <div ref="pageRef" class="welcome-page">
+  <div ref="pageRef" class="welcome-page" :data-material-backdrop="appStore.isDark ? 'dark' : 'light'">
+    <XiaotuanWindow v-if="auth.user && appStore.showCompanion" :key="auth.user.id" class="on-welcome" />
     <!-- Hero — full-viewport scene: the sign-in room's daylight, at rest -->
     <GlassScene class="hero">
       <header ref="heroContentRef" class="hero-content">

@@ -26,6 +26,7 @@ export const useAuthStore = defineStore('auth', {
       const result = await authApi.login(payload)
       tokenStorage.set(result)
       this.user = result.user
+      useAppStore().selectPreferenceOwner(result.user.id)
       this.initialized = true
       await useAppStore().reconcileFromServer()
     },
@@ -66,6 +67,7 @@ export const useAuthStore = defineStore('auth', {
       if (tokenStorage.hasSession()) {
         try {
           this.user = await authApi.getCurrentUser()
+          useAppStore().selectPreferenceOwner(this.user.id)
           await useAppStore().reconcileFromServer()
         } catch {
           tokenStorage.clear()
@@ -77,7 +79,7 @@ export const useAuthStore = defineStore('auth', {
     /** Drops the local session without a server call (e.g. session expired). */
     reset() {
       tokenStorage.clear()
-      useAppStore().xiaotuanColor = 'pink'
+      useAppStore().selectPreferenceOwner(null)
       this.user = null
       this.initialized = true
     },

@@ -51,5 +51,6 @@ declare module 'vue' {
     RouterView: typeof import('vue-router')['RouterView']
     SponsorPanel: typeof import('./../components/experience/SponsorPanel.vue')['default']
     StatTile: typeof import('./../components/StatTile.vue')['default']
+    StudyGlass: typeof import('./../components/experience/StudyGlass.vue')['default']
   }
 }

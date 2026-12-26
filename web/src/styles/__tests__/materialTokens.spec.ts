@@ -243,6 +243,8 @@ describe('liquid material tokens', () => {
   const STAGES = {
     'views/LoginView.vue': 'authored per gallery',
     'layouts/AppLayout.vue': 'derived from the theme',
+    'views/WelcomeView.vue': 'companion follows the theme',
+    'features/papers/PaperExamView.vue': 'exam controls follow the paper theme',
   } as const
 
   /**

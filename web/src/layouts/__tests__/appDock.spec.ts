@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { NAVIGATION_OPTICS } from '../../components/experience/materials'
 import en from '../../locales/en-US'
 import zh from '../../locales/zh-CN'
 
@@ -20,7 +21,7 @@ import zh from '../../locales/zh-CN'
  *   - More summons the existing solid drawer, announces itself to assistive
  *     technology, and gets focus back when the drawer closes
  *   - the mobile header carries no branding any more
- *   - the bar never becomes frosted, opaque, or backed by a rectangle
+ *   - the bar stays translucent and never gains an opaque rectangle behind it
  */
 const SRC = fileURLToPath(new URL('../..', import.meta.url))
 const read = (path: string) => readFileSync(`${SRC}/${path}`, 'utf8')
@@ -133,12 +134,27 @@ describe('the app dock', () => {
     expect(dock).not.toMatch(/\.dock-indicator \{[^}]*transition:[^}]*transform/)
   })
 
-  it('stays clear water glass — no frost, no opacity, no rectangle behind it', () => {
+  it('uses shared translucent glass with local refraction and no automatic light sweep', () => {
     expect(dock).toContain('material="chrome"')
-    expect(dock).toContain(':background-opacity="0.05"')
-    expect(dock).toContain('surface-flow')
+    expect(dock).toContain('v-bind="NAVIGATION_OPTICS"')
+    expect(NAVIGATION_OPTICS.localRefraction).toBe(true)
+    expect(dock).not.toContain('surface-flow')
+    const frost = NAVIGATION_OPTICS.backgroundOpacity
+    expect(frost).toBeGreaterThan(0)
+    expect(frost).toBeLessThan(0.5)
     expect(layout).not.toMatch(/\.app-dock(-anchor)?\s*\{[^}]*background/)
     expect(layout).not.toMatch(/backdrop-filter/)
+  })
+
+  it('keeps the rail and both docks on the same optics and confines the moving pill to the rail', () => {
+    const rail = read('components/experience/StudyGlass.vue')
+    const sidebar = read('layouts/AppSidebar.vue')
+    expect(rail).toContain("kind === 'rail' ? NAVIGATION_OPTICS")
+    expect(layout.match(/\barc-navigation\b/g)).toHaveLength(2)
+    expect(layout).toContain('<AppSidebar rail />')
+    expect(sidebar).toContain('v-if="rail" class="rail-indicator" aria-hidden="true"')
+    expect(sidebar).toMatch(/\.rail-indicator \{[^}]*pointer-events: none/)
+    expect(sidebar).toMatch(/useNavIndicator\(sidebar, \{\s*vertical: true/)
   })
 
   it('lets taps through the empty gutters beside the bar', () => {

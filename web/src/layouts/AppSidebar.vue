@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import { defineAsyncComponent } from 'vue'
+import { defineAsyncComponent, onMounted, ref, shallowRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { AppIcon, AppTooltip } from '@/components'
 import type { IconName } from '@/components'
+import { useNavIndicator } from '@/composables/useNavIndicator'
 import { useAppStore, type ThemeMode } from '@/stores/app'
 import { useAuthStore } from '@/stores/auth'
 import { useFocusStore } from '@/stores/focus'
 import { SUPPORTED_LOCALES, type AppLocale } from '@/locales'
 
+const props = defineProps<{ rail?: boolean }>()
 defineEmits<{ navigate: [] }>()
 
 const { t } = useI18n()
@@ -17,6 +19,25 @@ const route = useRoute()
 const appStore = useAppStore()
 const authStore = useAuthStore()
 const focusStore = useFocusStore()
+
+// The rail and indicator scroll together inside the pane. A route change
+// travels to the new link, a resize places it directly. The drawer stays static.
+const sidebar = ref<HTMLElement | null>(null)
+if (props.rail) {
+  const activeLink = shallowRef<HTMLElement | null>(null)
+  function selectLink() {
+    activeLink.value = sidebar.value?.querySelector<HTMLElement>(
+      '.nav-item.in-section, .nav-item.router-link-active',
+    ) ?? null
+  }
+  onMounted(selectLink)
+  watch([() => route.path, () => appStore.sidebarCollapsed], selectLink, { flush: 'post' })
+  useNavIndicator(sidebar, {
+    vertical: true,
+    target: () => activeLink.value,
+    layoutKey: () => [appStore.sidebarCollapsed, appStore.locale],
+  })
+}
 
 /*
  * The study timer's controls are feature code (dialogs, the syllabus picker):
@@ -83,9 +104,14 @@ const footerEntries: NavEntry[] = [
 </script>
 
 <template>
-  <div class="app-sidebar" :class="{ collapsed: appStore.sidebarCollapsed }">
+  <div ref="sidebar" class="app-sidebar" :class="{ collapsed: appStore.sidebarCollapsed, 'is-rail': rail }">
+    <span v-if="rail" class="rail-indicator" aria-hidden="true"></span>
     <div class="brand">
-      <span class="brand-mark" aria-hidden="true"></span>
+      <svg class="brand-mark" viewBox="0 0 44 44" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8">
+        <path d="M-1 30Q22 12 45 30" />
+        <path d="M-1 35Q22 17 45 35" opacity=".5" />
+        <circle cx="15" cy="15" r="3" fill="currentColor" stroke="none" />
+      </svg>
       <span v-if="!appStore.sidebarCollapsed" class="brand-name">{{ t('app.name') }}</span>
     </div>
 
@@ -98,6 +124,7 @@ const footerEntries: NavEntry[] = [
         >
           <RouterLink
             :to="entry.to"
+            :aria-label="t(entry.labelKey)"
             class="nav-item"
             :class="{ 'in-section': inSection(entry) }"
             @click="$emit('navigate')"
@@ -127,7 +154,7 @@ const footerEntries: NavEntry[] = [
           :content="t(entry.labelKey)"
           placement="right"
         >
-          <RouterLink :to="entry.to" class="nav-item" @click="$emit('navigate')">
+          <RouterLink :to="entry.to" :aria-label="t(entry.labelKey)" class="nav-item" @click="$emit('navigate')">
             <AppIcon :name="entry.icon" />
           </RouterLink>
         </AppTooltip>
@@ -197,16 +224,51 @@ const footerEntries: NavEntry[] = [
 
 <style scoped>
 .app-sidebar {
+  --sidebar-inset: var(--space-3);
   display: flex;
   flex-direction: column;
   height: 100%;
-  padding: var(--space-5) var(--space-3);
+  width: 100%;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-strong) transparent;
+  padding: var(--space-5) var(--sidebar-inset);
   transition: padding var(--duration-base) var(--ease-out);
 }
 
 .app-sidebar.collapsed {
-  padding: var(--space-5) var(--space-2);
+  --sidebar-inset: var(--space-2);
   align-items: center;
+}
+
+.app-sidebar.is-rail {
+  position: relative;
+  isolation: isolate;
+  min-height: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+/* On short screens the scrollport can be narrower than the pane.
+   Center all rows in the pane, including when the scrollbar is overlaid. */
+@supports (width: 1cqi) {
+  .app-sidebar.is-rail {
+    --half-scrollbar: max(0px, (100cqi - 100%) / 2);
+    padding-inline-start: calc(var(--sidebar-inset) + var(--half-scrollbar));
+    padding-inline-end: max(0px, var(--sidebar-inset) - var(--half-scrollbar));
+  }
+}
+
+.rail-indicator {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  width: var(--nav-indicator-w, 0px);
+  height: var(--nav-indicator-h, 0px);
+  transform: translate(var(--nav-indicator-x, 0px), var(--nav-indicator-y, 0px));
+  opacity: var(--nav-indicator-ready, 0);
+  pointer-events: none;
 }
 
 .brand {
@@ -221,11 +283,13 @@ const footerEntries: NavEntry[] = [
 }
 
 .brand-mark {
-  width: 20px;
-  height: 20px;
+  width: 30px;
+  height: 30px;
   flex-shrink: 0;
-  border-radius: var(--radius-sm);
-  background: linear-gradient(135deg, var(--color-primary), var(--color-primary-hover));
+  color: white;
+  border-radius: 34%;
+  background: linear-gradient(145deg, var(--color-primary-hover), var(--color-primary-active));
+  box-shadow: var(--shadow-md);
 }
 
 .brand-name {
@@ -409,5 +473,18 @@ const footerEntries: NavEntry[] = [
 .collapse-toggle:hover {
   background-color: var(--color-surface-hover);
   color: var(--color-text);
+}
+
+@media (max-height: 810px) and (min-width: 769px) {
+  .app-sidebar {
+    padding-block: var(--space-3);
+  }
+  .brand, .collapsed .brand { padding-bottom: var(--space-2); }
+  .nav-item { padding-block: 6px; }
+  .sidebar-footer { gap: var(--space-1); }
+}
+
+@media (pointer: coarse) {
+  .nav-item, .control-chip, .collapse-toggle { min-height: 44px; }
 }
 </style>

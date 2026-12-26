@@ -4,8 +4,7 @@ import { nextShot, paintArc, type Shot } from '@/components/experience/arcFilm'
 const HOLD = 6
 const TRANSITION = 2.4
 
-/** One still, one decoded successor and a transparent light layer.
- * The refraction plate samples the still only between transitions. */
+/** One still, one decoded successor and a transparent light layer. */
 export function useArcFilm(dark: () => boolean, active: () => boolean) {
   const shot = ref<Shot>('petal')
   const canvas = ref<HTMLCanvasElement | null>(null)

@@ -51,8 +51,8 @@ const { t } = useI18n()
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
   margin-left: calc(var(--space-2) * -1);
   border: none;
   border-radius: var(--radius-sm);

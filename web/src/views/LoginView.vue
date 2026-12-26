@@ -15,7 +15,6 @@ import {
   GlassDock,
   GlassSurface,
   ProductPresentation,
-  RefractionField,
   SponsorPanel,
 } from '@/components'
 import type { DockItem, IconName } from '@/components'
@@ -45,21 +44,15 @@ const AUTH_ERROR_KEYS: Record<number, string> = {
   100002: 'auth.error.accountDisabled',
 }
 
-// Optical lighting: the composable eases the pointer light and writes CSS
-// variables on the card (proximity-reactive glass + Fresnel angle) and on
-// every glass facet — the controls AND the dock — so one light travels across
-// the whole installation. Its pointer is also the wake's only input: one
-// listener per stage. The wake takes the RAW position, not the eased light —
-// a light may drift after the hand, a wake may not. Inert on touch / reduced
-// motion.
+// Light the card and controls without bending the wallpaper under the pointer.
+// The dock has its own short-range light.
 const stageRef = ref<HTMLElement | null>(null)
 const cardRef = ref<InstanceType<typeof GlassSurface> | null>(null)
-const cardEl = computed(() => cardRef.value?.element ?? null)
-const spotlight = useGlassSpotlight(stageRef, {
-  card: cardEl,
+useGlassSpotlight(stageRef, {
+  card: computed(() => cardRef.value?.element ?? null),
   facets: {
     root: stageRef,
-    selector: '.app-input, .app-button, .glass-check__box, .glass-dock, .dock-item',
+    selector: '.app-input, .app-button, .glass-check__box',
   },
 })
 
@@ -99,7 +92,7 @@ function onFormFocus(event: FocusEvent) {
   typing.value = event.target instanceof HTMLInputElement && event.target.type !== 'checkbox'
 }
 
-const { wallpaper, canvas, shot, paused, reduced, crossing, choose } = useArcFilm(
+const { wallpaper, canvas, shot, paused, reduced, choose } = useArcFilm(
   () => appStore.isDark,
   () => gallery.value === 'login' && !typing.value,
 )
@@ -116,13 +109,6 @@ function closeGallery() {
     void nextTick(() => dockRef.value?.focusItem(from))
   }
 }
-
-// Environment elements the wake reads: the wallpaper (the plate it bends is
-// re-drawn from it, crop and all) and the two slabs a lens fades out under.
-const wallpaperRef = ref<HTMLImageElement | null>(null)
-const wallpaperLayers = computed(() => [wallpaperRef.value])
-const dockAnchorRef = ref<HTMLElement | null>(null)
-const wakeShelters = computed(() => [cardEl.value, dockAnchorRef.value])
 
 onMounted(() => {
   const remembered = localStorage.getItem(REMEMBERED_USER_KEY)
@@ -200,7 +186,6 @@ function toggleLocale() {
   >
     <div class="stage-wallpaper" aria-hidden="true">
       <img
-        ref="wallpaperRef"
         class="stage-wallpaper__art"
         :src="wallpaper"
         alt=""
@@ -215,14 +200,6 @@ function toggleLocale() {
         height="941"
       ></canvas>
     </div>
-    <RefractionField
-      v-if="!crossing && !preview && !paused"
-      :light="spotlight"
-      :stage="stageRef"
-      :layers="wallpaperLayers"
-      :shelters="wakeShelters"
-      :active="gallery === 'login'"
-    />
 
     <div v-if="gallery === 'login'" class="arc-toolbar" role="group" :aria-label="t('arc.title')">
       <button
@@ -263,16 +240,15 @@ function toggleLocale() {
       :inert="gallery !== 'login' || preview"
       width="100%"
       height="auto"
-      :border-width="0.12"
-      :blur="10"
-      :opacity="0.97"
-      :displace="14"
-      :background-opacity="0.27"
-      :saturation="1.05"
-      :distortion-scale="-92"
-      :red-offset="0"
-      :green-offset="5"
-      :blue-offset="10"
+      :border-width="0.05"
+      :blur="6"
+      :opacity="0.92"
+      :displace="11"
+      :background-opacity="0.36"
+      :saturation="1.12"
+      :distortion-scale="-22"
+      :green-offset="0"
+      :blue-offset="0"
     >
       <section class="card-body glass-material" :aria-label="t('auth.login.title')">
         <header class="login-header">
@@ -373,7 +349,7 @@ function toggleLocale() {
       <SponsorPanel v-if="gallery === 'sponsor'" @close="closeGallery" />
     </Transition>
 
-    <div ref="dockAnchorRef" class="dock-anchor">
+    <div class="dock-anchor">
       <GlassDock
         ref="dockRef"
         class="landing-dock"
@@ -409,6 +385,7 @@ function toggleLocale() {
  * so a floor out of proportion would inflate the other row.
  */
 .login-stage {
+  --login-width: 448px;
   --login-field: var(--environment-daylight-field);
   --login-sky: var(--environment-daylight-sky);
   position: relative;
@@ -429,6 +406,8 @@ function toggleLocale() {
      teleporting the dock. clip is not a scroll container: nothing can. */
   overflow: clip;
   background-color: var(--login-field);
+  /* Match the sky and field while the first wallpaper decodes. */
+  background-image: linear-gradient(to bottom, var(--login-sky), var(--login-field));
   isolation: isolate;
 }
 
@@ -437,7 +416,7 @@ function toggleLocale() {
   --login-sky: var(--environment-midnight-sky);
 }
 
-/* The refraction canvas reads this frame's exact crop and object position. */
+/* Keep the still and the transition aligned at every viewport size. */
 .stage-wallpaper {
   position: absolute;
   inset: 0;
@@ -466,9 +445,10 @@ function toggleLocale() {
   display: flex;
   align-items: center;
   color: var(--landing-ink);
-  border: 1px solid var(--landing-line);
+  border: 1px solid color-mix(in srgb, white 50%, transparent);
   border-radius: var(--radius-full);
-  background: color-mix(in oklch, var(--landing-paper) 62%, transparent);
+  background: color-mix(in srgb, var(--landing-paper) 47%, transparent);
+  box-shadow: 0 4px 18px color-mix(in srgb, var(--landing-ink) 6%, transparent);
   padding-inline: var(--space-2);
 }
 
@@ -533,7 +513,7 @@ function toggleLocale() {
   position: relative;
   grid-row: 2;
   width: 100%;
-  max-width: 520px;
+  max-width: var(--login-width);
   animation: app-slide-up 640ms var(--ease-out) 60ms both;
 }
 
@@ -576,12 +556,11 @@ function toggleLocale() {
   width: 44px;
   height: 44px;
   margin-bottom: var(--space-2);
-  border-radius: var(--radius-lg);
-  background: linear-gradient(135deg, var(--color-primary), var(--accent-violet));
+  border-radius: 14px;
+  background: linear-gradient(145deg, var(--landing-accent-soft), var(--landing-accent) 52%, var(--landing-accent-ink));
   box-shadow:
-    var(--shadow-glow-primary),
-    var(--shadow-md),
-    inset 0 1px 0 var(--scene-brand-lip);
+    0 6px 16px -5px color-mix(in srgb, var(--landing-accent-ink) 38%, transparent),
+    inset 0 1px 0 color-mix(in srgb, white 56%, transparent);
 }
 
 .login-title {
@@ -606,13 +585,6 @@ function toggleLocale() {
   gap: var(--space-4);
 }
 
-/*
- * Control optics live in the shared material system (styles/glass.css,
- * scoped to .glass-material on the card body): smoked facets, double edges,
- * chromatic rims, and the moving reflection driven by the spotlight's facet
- * variables. Nothing control-material remains here — this file only owns
- * composition.
- */
 .login-options {
   display: flex;
   align-items: center;
@@ -635,9 +607,7 @@ function toggleLocale() {
 .login-footer {
   display: flex;
   justify-content: center;
-  margin-top: var(--space-6);
-  padding-top: var(--space-4);
-  border-top: var(--border-width-sm) solid var(--on-glass-border);
+  margin-top: var(--space-5);
 }
 
 .footer-controls {
@@ -645,40 +615,29 @@ function toggleLocale() {
   gap: var(--space-1);
 }
 
-/*
- * Dock anchor — parks the glass bar at the bottom of the stage. FluidGlass bar geometry: the anchor owns the
- * bar's width — ~90% of the stage, capped — and the slab inside fills it,
- * held at the floor by the room's rows above it; on short viewports it
- * follows the flow and the page scrolls. The z-index keeps the bar
- * floating above the gallery layers (z 40): a persistent dock, never
- * covered by the rooms it navigates. Since A1 the bar is a segmented control
- * with a selection lens, so it was widened to give each gallery a generous
- * cell (720 → 780px).
- */
+/* Align the three destinations with the card and keep them above both galleries. */
 .dock-anchor {
   position: relative;
   z-index: 50;
   grid-row: 4;
-  width: min(100%, 780px);
+  width: min(100%, var(--login-width));
 }
 
 .landing-dock {
   position: relative;
 }
 
-/*
- * The dock's entrance: one soft rise, played by each layer of the recipe
- * rather than by the frame. An opacity on the frame would make it a backdrop
- * root, and the slabs inside would show no stage while they faded in.
- * `backwards`, not `both`: once it has played, every layer returns to its own
- * transform — the lens's lift lives on that property.
- */
-.landing-dock > :deep(.glass-dock),
-.landing-dock > :deep(.dock),
-.landing-dock :deep(.dock-lens) {
-  animation: app-slide-up 640ms var(--ease-out) 300ms backwards;
+/* The measured frame and its controls enter together. Keep the backdrop
+   visible throughout the rise by leaving the anchor at full opacity. */
+@media (prefers-reduced-motion: no-preference) {
+  .dock-anchor {
+    animation: dock-rise 640ms var(--ease-out) 300ms backwards;
+  }
 }
 
+@keyframes dock-rise {
+  from { transform: translateY(var(--space-2)); }
+}
 
 /*
  * Gallery transition — the camera enters another room of the same
@@ -741,7 +700,6 @@ function toggleLocale() {
 
   .login-footer {
     margin-top: var(--space-4);
-    padding-top: var(--space-3);
   }
 }
 
@@ -762,7 +720,8 @@ function toggleLocale() {
   }
 }
 
-/* On phones the arc clears the form. Preview restores the entire picture. */
+/* Preserve the photograph behind the glass on phones. Keep the bright
+   point of the arc to the left of the controls in a portrait crop. */
 @media (max-width: 640px), (max-aspect-ratio: 3/5) {
   .login-stage {
     grid-template-rows:
@@ -771,22 +730,18 @@ function toggleLocale() {
       minmax(var(--space-8), 1fr)
       auto
       auto;
-    background-image: linear-gradient(to bottom, var(--login-sky) 30%, var(--login-field));
   }
 
   .stage-wallpaper {
-    inset: -7dvh 0 auto;
-    height: clamp(210px, 30dvh, 320px);
-    mask-image: linear-gradient(to bottom, black 50%, transparent);
-    --wallpaper-x: 30%;
-    --wallpaper-y: 45%;
+    --wallpaper-x: 23%;
   }
 
-  .is-preview .stage-wallpaper {
-    inset: 0;
-    height: 100%;
-    mask-image: none;
-    --wallpaper-x: 23%;
+  .card-body {
+    padding-block: var(--space-6) var(--space-4);
+  }
+
+  .login-footer {
+    margin-top: var(--space-4);
   }
 }
 

@@ -9,7 +9,7 @@ import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
  * navigation container:
  *
  *   --nav-indicator-x / --nav-indicator-w   the travelling values (position, width)
- *   --nav-indicator-y / --nav-indicator-h   the marked item's static geometry
+ *   --nav-indicator-y / --nav-indicator-h   vertical position (travels on rails), height
  *   --nav-indicator-ready                    0 until the first measurement lands, then 1
  *
  * Discipline (the spotlight loop's, `implementation.md` §2):
@@ -64,6 +64,8 @@ export const INDICATOR_STEER_EASE = 0.38
 export const INDICATOR_SETTLE = 0.4
 
 export interface IndicatorMotionOptions {
+  /** Ease along the rail when the active row changes. Docks keep a fixed baseline. */
+  vertical?: boolean
   requestFrame?: (cb: () => void) => number
   cancelFrame?: (handle: number) => void
   ease?: number
@@ -72,9 +74,8 @@ export interface IndicatorMotionOptions {
 }
 
 /**
- * The pure motion model. `place` lands directly; `travel` eases x and w toward
- * the goal and stops when settled. y and h never travel — they are the marked
- * item's geometry, applied at once.
+ * The pure motion model. `place` lands directly; `travel` eases x and w,
+ * plus y for vertical rails. Height is always taken from the marked item.
  */
 export function createIndicatorMotion(
   write: (geometry: IndicatorGeometry) => void,
@@ -109,11 +110,14 @@ export function createIndicatorMotion(
     }
     current.x += (goal.x - current.x) * ease
     current.w += (goal.w - current.w) * ease
-    current.y = goal.y
+    current.y = options.vertical ? current.y + (goal.y - current.y) * ease : goal.y
     current.h = goal.h
-    const settled = Math.abs(goal.x - current.x) < INDICATOR_SETTLE && Math.abs(goal.w - current.w) < INDICATOR_SETTLE
+    const settled = Math.abs(goal.x - current.x) < INDICATOR_SETTLE &&
+      Math.abs(goal.y - current.y) < INDICATOR_SETTLE &&
+      Math.abs(goal.w - current.w) < INDICATOR_SETTLE
     if (settled) {
       current.x = goal.x
+      current.y = goal.y
       current.w = goal.w
       write(current)
       rest()
@@ -160,6 +164,7 @@ export function createIndicatorMotion(
 }
 
 export interface NavIndicatorOptions {
+  vertical?: boolean
   /** The element currently marked (the active item), or null for no indicator. */
   target: () => HTMLElement | null
   /**
@@ -195,6 +200,7 @@ export function useNavIndicator(container: Ref<HTMLElement | null>, options: Nav
   }
 
   const motion = createIndicatorMotion(write, {
+    vertical: options.vertical,
     onActiveChange: (active) => {
       moving.value = active
     },

@@ -347,6 +347,14 @@ describe('wake — local, organic, bounded: not a spotlight', () => {
 })
 
 describe('optics — the lens bends, it never lights', () => {
+  it('keeps the wallpaper arc continuous under the moving pointer', () => {
+    const nominalBend = WAKE.headRadius * WAKE.refraction
+    expect(nominalBend).toBeGreaterThan(0)
+    expect(nominalBend).toBeLessThanOrEqual(5)
+    expect(2 * WAKE.dispersion * nominalBend).toBeLessThan(0.25)
+    expect(WAKE.residueWeight[1]).toBeLessThan(0.4)
+  })
+
   const out = new Float32Array(4)
   const at = (lenses: Lens[], x: number, y: number) => {
     lensField(lenses, x, y, out)

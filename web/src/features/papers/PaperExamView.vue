@@ -13,10 +13,12 @@
  * closed, the server would have done the same at its next read. Either way the
  * candidate lands on the result page, where scoring and the report live.
  *
- * Solid throughout: question text is content (material constitution §1).
+ * Only the sticky clock and hand-in bar use glass. The paper stays solid.
  */
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import StudyGlass from '@/components/experience/StudyGlass.vue'
+import { useAppStore } from '@/stores/app'
 import { onBeforeRouteLeave, useRoute, useRouter, type RouteLocationRaw } from 'vue-router'
 import { AppButton, AppDialog, AppEmpty, AppIcon, AppSkeleton } from '@/components'
 import RichText from '@/components/RichText.vue'
@@ -51,6 +53,7 @@ const HANDED_IN = new Set([260007, 260008])
 
 const { t } = useI18n()
 const route = useRoute()
+const appStore = useAppStore()
 const router = useRouter()
 const syllabusStore = useSyllabusStore()
 
@@ -371,7 +374,8 @@ const navigatorOpen = ref(false)
     </AppEmpty>
 
     <template v-else-if="paper && current && question && shown">
-      <header class="exam-head">
+      <header class="exam-head" :data-material-backdrop="appStore.isDark ? 'dark' : 'light'">
+        <StudyGlass kind="exam" class="exam-bar" aria-hidden="true" />
         <div class="head-left">
           <button type="button" class="leave" @click="router.push({ name: 'sittings' })">
             <AppIcon name="arrow-left" size="sm" aria-hidden="true" />
@@ -576,8 +580,13 @@ const navigatorOpen = ref(false)
   gap: var(--space-4);
   min-height: var(--exam-head-height);
   padding: var(--space-2) var(--space-6);
-  border-bottom: var(--border-width-sm) solid var(--color-border);
-  background-color: var(--color-surface);
+}
+
+.exam-head .exam-bar {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
 }
 
 .head-left,

@@ -14,6 +14,7 @@ export interface ChatMessage {
   createdAt: number
   /** True while the assistant reply is still streaming in. */
   streaming?: boolean
+  issue?: string
 }
 
 export interface Conversation {

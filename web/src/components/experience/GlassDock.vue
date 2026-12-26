@@ -24,74 +24,19 @@ export interface DockItem {
 </script>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref } from 'vue'
 import AppIcon from '../AppIcon.vue'
 import GlassSurface from './GlassSurface.vue'
+import { NAVIGATION_OPTICS } from './materials'
 import { useNavIndicator, type IndicatorGeometry } from '@/composables/useNavIndicator'
+import { useDockLight } from '@/composables/useDockLight'
 
 /**
- * Fluid glass bar — the persistent navigation slab of the product, rebuilt
- * after a close study of React Bits' FluidGlass "bar" mode (the R3F original
- * stays out of the project — see the Phase 8 evaluation; this is its optical
- * translation into the GlassSurface vocabulary):
- *
- *   - lockToBottom, followPointer: false → a wide slim bar parked at the
- *     stage's bottom edge, still, never chasing the pointer;
- *   - scale clamped to ~90% of the viewport → the bar spans its host (the
- *     host's anchor owns the width) instead of hugging its content;
- *   - bar-mode material — transmission 1, roughness 0, thickness 10,
- *     ior 1.15, WHITE attenuation at 0.25 → clear water glass, not the
- *     smoked slab: density drops to a breath, the tint lightens, and the
- *     rim glow rises (white attenuation reads as edges gathering light);
- *   - chromaticAberration 0.1 with thickness 10 → a slightly stronger
- *     displacement + RGB split than the sign-in card;
- *   - nav items are floating Text, not buttons: bare labels resting on the
- *     glass, white over a soft dark halo (outlineBlur "20%", opacity 0.5),
- *     spacing tightening responsively (desktop → tablet → mobile).
- *
- * What the study deliberately keeps from the house rules: items stay real
- * <button>s (aria-current, focus restoration via focusItem), interaction
- * stays purely optical — hover lifts the label out of the dusk, press is
- * the damped half-pixel settle, the active label simply holds more light.
- * The `.dock-item` class remains the facet hook for useGlassSpotlight.
- *
- * Phase B5 — TWO HOSTS, ONE RECIPE. The bar became the authenticated shell's
- * chrome on compact viewports as well as the landing's (`navigation.md` §4;
- * two logical surfaces of one recipe — `components.md` §1). Nothing optical
- * moved: the `chrome` preset, every map dial, the radius family, the indicator
- * light and the press/focus illumination are shared byte-for-byte. What the
- * app dock adds is a second *presentation* of the same item — `layout`:
- *
- *   labels    bare text, generously spaced (the landing's three galleries)
- *   stacked   an 18px glyph above a small label, items sharing the row
- *             evenly, labels ellipsizing — six destinations on a phone
- *             without the bar ever reflowing (`navigation.md` §4: adapt
- *             spacing and truncation, keep the bar's shape stable)
- *
- * Amendment A1 (2026-10-02) — THE SELECTION LENS (`navigation.md` §4, the
- * owner's request: "the glass block taller than the bar, like the iPhone").
- * A host may pass `lens`: the current item is then marked by a small slab of
- * its own — a capsule of the same `chrome` glass — instead of the light. The
- * labels share the row in equal cells (a segmented control, as Apple's tab
- * bars and segmented controls do), and the lens answers the hand: pressing a
- * label lifts it — it swells past the bar's top and bottom edges — and
- * carries it to that cell; dragging steers it along the bar; it settles back
- * into the bar when it lands. Damped, never sprung; no lift under reduced
- * motion. The light indicator stays the marker everywhere else (the app dock).
- *
- * The frame is three layers in one box, back to front: the bar's slab, the
- * lens, the labels. The labels ride ABOVE both slabs so text is never
- * refracted (constitution: content is never filtered), and the lens is a
- * sibling of the bar rather than inside it because a slab clips its content
- * and is a backdrop root — a lens nested in it could neither swell past its
- * edges nor see the stage behind. The frame declares the rank all three share
- * (`data-material="chrome"`), which is how the label layer still receives the
- * on-glass tokens and the light-backdrop ink flip (`glass.css`).
- *
- * Navigation is the host's job: the bar emits `navigate` with a key and never
- * touches the router, so one implementation serves galleries and routes alike.
+ * The landing galleries and the compact app share one bar. Its visual layers
+ * sit behind the button row, so refraction never samples the text. The label
+ * layout uses a glass capsule, the stacked layout a light under the item.
+ * Selection follows navigation and dragging. Hover only moves the light.
  */
-
 const props = withDefaults(
   defineProps<{
     /** The destinations, in bar order. */
@@ -139,6 +84,7 @@ function focusItem(key: string) {
 // that rebuilds the list to flip one item's `expanded` must not read as a
 // layout change, while a locale switch or a changed destination must.
 const frameRef = ref<HTMLElement | null>(null)
+useDockLight(frameRef)
 const layoutKey = computed(() => props.items.map((item) => `${item.key}:${item.label}`).join('|'))
 
 const indicator = useNavIndicator(frameRef, {
@@ -175,6 +121,7 @@ interface Gesture {
 
 let gesture: Gesture | null = null
 let suppressClick = false
+let settleFrame = 0
 
 const centreOf = (geometry: IndicatorGeometry) => geometry.x + geometry.w / 2
 
@@ -199,7 +146,8 @@ function steerTo(g: Gesture, clientX: number) {
 }
 
 function onPointerDown(event: PointerEvent) {
-  if (!props.lens || event.button !== 0 || !frameRef.value) return
+  if (!props.lens || event.button !== 0 || !event.isPrimary || !frameRef.value || gesture) return
+  cancelAnimationFrame(settleFrame)
   const cells = props.items.flatMap((item) => {
     const geometry = indicator.geometryOf(itemEls.get(item.key))
     return geometry ? [{ key: item.key, geometry }] : []
@@ -214,7 +162,20 @@ function onPointerDown(event: PointerEvent) {
     dragging: false,
   }
   pressed.value = true
+  window.addEventListener('blur', cancelGesture)
   steerTo(gesture, event.clientX)
+}
+
+function cancelGesture() {
+  if (!gesture) return
+  gesture = null
+  window.removeEventListener('blur', cancelGesture)
+  pressed.value = false
+  indicator.steer(null)
+}
+
+function onPointerLeave(event: PointerEvent) {
+  if (gesture?.pointerId === event.pointerId && !gesture.dragging) cancelGesture()
 }
 
 function onPointerMove(event: PointerEvent) {
@@ -229,12 +190,12 @@ function onPointerMove(event: PointerEvent) {
   steerTo(g, event.clientX)
 }
 
-function endGesture(event: PointerEvent, commit: boolean) {
+function onPointerUp(event: PointerEvent) {
   const g = gesture
   if (!g || event.pointerId !== g.pointerId) return
   gesture = null
+  window.removeEventListener('blur', cancelGesture)
   pressed.value = false
-  const landing = commit && g.dragging ? nearestCell(g, trackX(g, event.clientX)) : null
   if (g.dragging) {
     // The release lands on a button that never received the press: the drag
     // navigates itself and swallows the stray click the browser may still send.
@@ -242,13 +203,22 @@ function endGesture(event: PointerEvent, commit: boolean) {
     window.setTimeout(() => {
       suppressClick = false
     }, 0)
+    const landing = nearestCell(g, trackX(g, event.clientX))
+    if (landing.key !== props.active) emit('navigate', landing.key)
   }
-  indicator.steer(null)
-  if (landing && landing.key !== props.active) emit('navigate', landing.key)
+  // The button's click and the host's active prop land before the next paint.
+  // Don't send the lens back toward the previous item in the meantime.
+  settleFrame = requestAnimationFrame(() => indicator.steer(null))
 }
 
-const onPointerUp = (event: PointerEvent) => endGesture(event, true)
-const onPointerCancel = (event: PointerEvent) => endGesture(event, false)
+function onPointerCancel(event: PointerEvent) {
+  if (gesture?.pointerId === event.pointerId) cancelGesture()
+}
+
+onBeforeUnmount(() => {
+  cancelAnimationFrame(settleFrame)
+  window.removeEventListener('blur', cancelGesture)
+})
 
 function onItemClick(key: string) {
   if (suppressClick) {
@@ -273,22 +243,10 @@ defineExpose({ focusItem })
       material="chrome"
       width="100%"
       height="auto"
-      surface-flow
-      :border-width="0.09"
-      :blur="10"
-      :opacity="0.97"
-      :displace="0.4"
-      :background-opacity="0.05"
-      :saturation="1.2"
-      :distortion-scale="-88"
-      :red-offset="0"
-      :green-offset="5"
-      :blue-offset="10"
+      v-bind="NAVIGATION_OPTICS"
+      aria-hidden="true"
     />
     <div v-if="lens" class="dock-lens-track" aria-hidden="true">
-      <!-- A small slab bends gently: a third of the bar's displacement, a
-           whisper of dispersion — at full strength it would pull the bar's
-           own rims inside itself. -->
       <GlassSurface
         class="dock-lens"
         material="chrome"
@@ -297,13 +255,12 @@ defineExpose({ focusItem })
         :border-width="0.2"
         :blur="8"
         :opacity="0.93"
-        :displace="0.5"
-        :background-opacity="0"
-        :saturation="1.15"
-        :distortion-scale="-36"
-        :red-offset="0"
-        :green-offset="2"
-        :blue-offset="4"
+        :displace="2.5"
+        :background-opacity="0.24"
+        :saturation="1.06"
+        :distortion-scale="-10"
+        :green-offset="0"
+        :blue-offset="0"
       />
     </div>
     <nav
@@ -314,6 +271,8 @@ defineExpose({ focusItem })
       @pointermove="onPointerMove"
       @pointerup="onPointerUp"
       @pointercancel="onPointerCancel"
+      @pointerleave="onPointerLeave"
+      @lostpointercapture.self="onPointerCancel"
     >
       <span v-if="!lens" class="dock-indicator" aria-hidden="true"></span>
       <button
@@ -338,18 +297,6 @@ defineExpose({ focusItem })
 
 <style scoped>
 /*
- * Bar-mode material — clear water glass, one family with the smoked card
- * but read through FluidGlass bar defaults: transmission 1 / white
- * attenuation means barely any body density and bright, light-gathering
- * edges. The slab stays dark enough for the dusk labels; it must never
- * read frosted or white.
- *
- * The optical dials come from `material="chrome"` (the Clear variant, over a
- * stage that supplies its own dimming) — see styles/glass.css. Nothing
- * optical is declared here.
- */
-
-/*
  * The frame — three layers in one box (A1): the label row is in flow and
  * gives the frame its size; the bar's slab fills it from behind; the lens,
  * when there is one, rides between them.
@@ -357,12 +304,42 @@ defineExpose({ focusItem })
 .dock-frame {
   position: relative;
   width: 100%;
+  /* Keep the stage spotlight out of the dock's local coordinate system. */
+  --glass-light-strength: 0;
+  --dock-light-x: 50%;
+  --dock-light-y: 50%;
+  --dock-light-strength: 0;
+  --dock-shine: color-mix(in srgb, white 18%, transparent);
+  --dock-shadow: color-mix(in srgb, var(--landing-ink) 12%, transparent);
 }
 
 .dock-frame > .glass-dock {
   position: absolute;
   inset: 0;
   z-index: 0;
+  pointer-events: none;
+  box-shadow:
+    inset 0 1px 0 var(--dock-shine),
+    inset 0 -1px 0 var(--dock-shadow),
+    0 4px 14px var(--dock-shadow);
+}
+
+/* A single soft reflection crosses the capsule without crossing its label. */
+.dock-frame::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  border-radius: var(--material-radius-chrome);
+  background:
+    radial-gradient(ellipse 120px 48px at var(--dock-light-x) var(--dock-light-y),
+      var(--dock-shine), transparent),
+    radial-gradient(ellipse 148px 2px at var(--dock-light-x) 0,
+      color-mix(in srgb, white 66%, transparent), transparent),
+    radial-gradient(ellipse 106px 2px at var(--dock-light-x) 100%,
+      var(--dock-shine), transparent);
+  opacity: var(--dock-light-strength);
 }
 
 /* Press and focus illumination (Phase B2) reach the slab from the label layer
@@ -446,13 +423,8 @@ defineExpose({ focusItem })
      and this row's block padding (`components.md` §7), authored once as a
      token. Phase B1 corrected this from a 22px pill. */
   border-radius: var(--material-radius-chrome-control);
-  background-color: transparent;
-  background-image: radial-gradient(
-    circle 110px at var(--glass-light-x, 50%) var(--glass-light-y, 50%),
-    color-mix(in srgb, #ffffff calc(var(--glass-light-strength, 0) * 10%), transparent),
-    transparent 72%
-  );
-  color: var(--on-glass-text-dim);
+  background: transparent;
+  color: color-mix(in srgb, var(--on-glass-text) 74%, var(--on-glass-text-dim));
   font-size: var(--text-sm);
   font-weight: 550;
   letter-spacing: 0.02em;
@@ -463,9 +435,7 @@ defineExpose({ focusItem })
     0 0 3px var(--on-glass-halo-near),
     0 1px 10px var(--on-glass-halo);
   cursor: pointer;
-  transition:
-    color 400ms var(--ease-out),
-    text-shadow 400ms var(--ease-out);
+  transition: text-shadow var(--duration-base) var(--ease-out);
 }
 
 .dock-item:hover {
@@ -489,11 +459,6 @@ defineExpose({ focusItem })
 
 .dock-item:active::before {
   opacity: 1;
-}
-
-/* Mass settling, never a spring. */
-.dock-item:active {
-  transform: translateY(0.5px);
 }
 
 /* The active label simply holds more light: full dusk white plus a faint
@@ -529,12 +494,11 @@ defineExpose({ focusItem })
  * A segmented bar: equal cells across the whole width (Apple's tab bars and
  * segmented controls), larger type, and one capsule of glass under the
  * current cell. The cell height is the lens's resting height; the bar is the
- * cell plus the primitive's inset, so at rest the lens sits inside the bar
- * with an even margin, and lifted (×1.5) it stands proud of both edges.
+ * cell plus the primitive's inset, leaving a margin even during a press.
  */
 .dock-frame.has-lens {
   --dock-cell: 56px;
-  --dock-lens-lift: 1.5;
+  --dock-lens-lift: 1.025;
   /* As wide as a label needs, never wider than its cell. */
   --dock-lens-w: min(156px, calc(var(--nav-indicator-w, 0px) - var(--space-2)));
 }
@@ -555,13 +519,7 @@ defineExpose({ focusItem })
   letter-spacing: 0.01em;
 }
 
-/* The lens is the press feedback and the selection here; the pressed pool and
-   the per-label pointer light would paint patches over it. The travelling
-   light stays on the bar itself (its `.glass-dock` facet). */
-.dock-frame.has-lens .dock-item {
-  background-image: none;
-}
-
+/* The lens supplies press feedback on the landing page. */
 .dock-frame.has-lens .dock-item::before {
   display: none;
 }
@@ -575,39 +533,37 @@ defineExpose({ focusItem })
  */
 .dock-lens-track {
   position: absolute;
-  top: 0;
+  top: 50%;
   left: 0;
   z-index: 1;
   width: var(--dock-lens-w);
-  height: var(--nav-indicator-h, 0px);
+  height: var(--dock-cell);
+  /* The centre line belongs to the frame, independent of entrance transforms. */
   transform: translate(
-    calc(var(--nav-indicator-x, 0px) + (var(--nav-indicator-w, 0px) - var(--dock-lens-w)) / 2),
-    var(--nav-indicator-y, 0px)
+    calc(var(--nav-indicator-x, 0px) + var(--nav-indicator-w, 0px) / 2 - 50%),
+    -50%
   );
   opacity: var(--nav-indicator-ready, 0);
   pointer-events: none;
   transition: opacity var(--duration-base) var(--ease-out);
 }
 
-/*
- * The lift — the one place this material changes size, and only the
- * selection object, never the bar (A1, `interaction.md` §4 and §9). Damped:
- * it swells faster than it settles (light arrives faster than it leaves), on
- * the house ease-out — no overshoot, no spring. Transform only, on the
- * compositor; the displacement map is built once for the resting size and
- * scales with the slab.
- */
 .dock-lens-track > .dock-lens {
   transform: scale(1);
-  transition: transform 520ms var(--ease-out);
+  transform-origin: center;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white 32%, transparent),
+    inset 0 -1px 0 var(--dock-shine),
+    0 2px 6px var(--dock-shadow);
+  transition: transform 340ms var(--ease-out);
 }
 
 .dock-frame.is-lifted > .dock-lens-track > .dock-lens {
   transform: scale(var(--dock-lens-lift));
-  transition-duration: 280ms;
+  transition-duration: 200ms;
 }
 
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: reduce), (max-width: 640px), (hover: none), (pointer: coarse) {
   .dock-frame.is-lifted > .dock-lens-track > .dock-lens {
     transform: none;
   }
@@ -621,6 +577,7 @@ defineExpose({ focusItem })
  * keeps the primitive's forced edge.
  */
 @media (forced-colors: active) {
+  .dock-frame::after,
   .dock-indicator,
   .dock-lens-track {
     display: none;

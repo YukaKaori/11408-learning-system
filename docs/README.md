@@ -7,7 +7,8 @@
 | [`architecture.md`](architecture.md) | The engineering constitution: conventions, error-code ranges, and § 11408 — the binding decisions of the exam system |
 | [`product-domain.md`](product-domain.md) | The 11408 domain model, modules, information architecture and product rules |
 | [`roadmap.md`](roadmap.md) | Product milestones M0–M4, with M0–M2 complete |
-| [毕设路线图](graduation-roadmap.md) | 小团接入现状、建议的研究主线、实验设计与答辩范围 |
+| [巡检与分阶段验收](inspection-acceptance-plan.md) | 现场证据、四阶段开发顺序、小团与液态玻璃验收、学习闭环和实验指标 |
+| [毕设路线图](graduation-roadmap.md) | 建议的研究主线、实验设计与答辩范围 |
 | [`ai-engine.md`](ai-engine.md) | Provider, streaming, the grounding pipeline and the tutoring actions |
 | [`design-system.md`](design-system.md) | Tokens, components and view-state patterns |
 | [`liquid-material-system.md`](liquid-material-system.md) | The material constitution (what may be glass, and what never is) |

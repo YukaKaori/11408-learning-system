@@ -23,6 +23,21 @@ export const MATERIAL_PRESETS = ['chrome', 'hero', 'floating'] as const
 
 export type MaterialPreset = (typeof MATERIAL_PRESETS)[number]
 
+/** Shared by the login dock, compact navigation and desktop rail.
+ * Refraction is confined to the pointer light, below the label layer. */
+export const NAVIGATION_OPTICS = {
+  localRefraction: true,
+  borderWidth: 0.06,
+  blur: 5,
+  opacity: 0.3,
+  displace: 0.7,
+  backgroundOpacity: 0.26,
+  saturation: 1.12,
+  distortionScale: -18,
+  greenOffset: 0,
+  blueOffset: 0,
+} as const
+
 /**
  * The declared backdrop (Phase B4, `environment.md` E5) — how bright the scene
  * behind the glass is, stated by the stage that owns it as

@@ -36,13 +36,11 @@ describe('the Login stage is a layered environment', () => {
   const login = read(LOGIN)
   const markup = template(login)
 
-  it('pairs the current theme with one still and suspends refraction during a cut', () => {
+  it('pairs the current theme with one still and the transition light', () => {
     expect(markup).toContain('class="stage-wallpaper"')
-    expect(markup).toMatch(/<RefractionField\s+v-if="!crossing/)
     expect(login).toMatch(/useArcFilm\(\s*\(\) => appStore.isDark/)
     expect(markup).toContain('class="stage-wallpaper__art arc-light"')
     expect(markup.match(/:src="wallpaper"/g)).toHaveLength(1)
-    expect(markup).toContain('ref="wallpaperRef"')
     // Older atmosphere layers should not obscure the matched horizon.
     for (const retired of ['stage-atmosphere', 'stage-ambient', 'ambient-pool', 'stage-lotus']) {
       expect(login, retired).not.toContain(retired)
@@ -51,15 +49,17 @@ describe('the Login stage is a layered environment', () => {
 
   it('composes environment first, then material: every layer precedes the sign-in slab', () => {
     const slab = markup.indexOf('<GlassSurface')
-    for (const marker of ['stage-wallpaper', '<RefractionField']) {
+    for (const marker of ['stage-wallpaper', 'arc-light']) {
       expect(markup.indexOf(marker), marker).toBeGreaterThan(-1)
       expect(markup.indexOf(marker), marker).toBeLessThan(slab)
     }
   })
 
-  it('the wake lies directly on the wallpaper it re-draws', () => {
-    expect(markup.indexOf('stage-wallpaper')).toBeLessThan(markup.indexOf('<RefractionField'))
-    expect(template(login)).toMatch(/<RefractionField[\s\S]*?:layers="wallpaperLayers"/)
+  it('keeps the card lighting without a pointer lens or trail over the wallpaper', () => {
+    expect(login).toContain('useGlassSpotlight(stageRef,')
+    expect(login).not.toMatch(/RefractionField|refraction-field/)
+    expect(markup.match(/<canvas\b/g)).toHaveLength(1)
+    expect(markup).toMatch(/<canvas\s+v-if="!reduced"[^>]*class="stage-wallpaper__art arc-light"/)
   })
 
   it('environment layers are decorative and inert', () => {
@@ -77,17 +77,13 @@ describe('the Login stage is a layered environment', () => {
     }
   })
 
-  it('the wallpaper never moves and is shown as it is: the wake re-draws it pixel for pixel', () => {
-    // a scale/translate/opacity loop would misregister it against its own
-    // refraction; an opacity, blend or filter is something the plate would
-    // not reproduce — the lens would bend a different picture
+  it('keeps the wallpaper still and aligned with the transition light', () => {
     const css = styles(login)
     const block = (selector: string) => css.match(new RegExp(`${selector.replace(/\./g, '\\.')} \\{([^}]*)\\}`))?.[1] ?? ''
     for (const selector of ['.stage-wallpaper', '.stage-wallpaper__art']) {
       expect(block(selector), selector).not.toBe('')
       expect(block(selector), selector).not.toMatch(/animation|transition|opacity|mix-blend-mode|filter/)
     }
-    // the crop the plate reads: cover-fit, positioned by authored variables
     expect(block('.stage-wallpaper__art')).toContain('object-fit: cover;')
     expect(block('.stage-wallpaper__art')).toContain('object-position: var(--wallpaper-x, 50%) var(--wallpaper-y, 50%);')
   })
@@ -95,27 +91,19 @@ describe('the Login stage is a layered environment', () => {
   it('keeps the glint on the left in portrait compositions', () => {
     const css = styles(login)
     expect(css).toMatch(/@media \(max-aspect-ratio: 6\/5\) \{\s*\.stage-wallpaper \{[^}]*--wallpaper-x: 26%;/)
-    // the frame is the stage: the plate's box is exactly what is shown
     expect(css).toMatch(/\.stage-wallpaper \{[^}]*inset: 0;/)
   })
 
-  it('frames the arc above the phone form and restores the full height in preview', () => {
+  it('keeps a full-height portrait crop behind the glass and when previewing', () => {
     const css = styles(login)
     const at = css.indexOf('@media (max-width: 640px), (max-aspect-ratio: 3/5) {')
     expect(at).toBeGreaterThan(-1)
-    const crown = css.slice(at, css.indexOf('@media (forced-colors: active)'))
-    expect(crown).toMatch(
-      /\.stage-wallpaper \{[^}]*inset: -7dvh 0 auto;[^}]*height: clamp\(210px, 30dvh, 320px\);[^}]*mask-image: linear-gradient\(to bottom, black 50%, transparent\);[^}]*--wallpaper-x: 30%;[^}]*--wallpaper-y: 45%;/,
-    )
-    expect(crown).toMatch(/\.is-preview \.stage-wallpaper \{[^}]*height: 100%;[^}]*mask-image: none;/)
-    // into the picture's sky above and its mean below — tokens, never a white veil
-    expect(crown).toMatch(
-      /\.login-stage \{[^}]*background-image: linear-gradient\(to bottom, var\(--login-sky\) 30%, var\(--login-field\)\);/,
-    )
-    // after the portrait crop, so a phone takes the crown's crop
+    const phone = css.slice(at, css.indexOf('@media (forced-colors: active)'))
+    expect(phone).toMatch(/\.stage-wallpaper \{[^}]*--wallpaper-x: 23%;/)
+    expect(phone).not.toMatch(/\.stage-wallpaper \{[^}]*(?:height|inset|mask-image):/)
+    expect(phone).not.toMatch(/\.is-preview \.stage-wallpaper/)
     expect(at).toBeGreaterThan(css.indexOf('@media (max-aspect-ratio: 6/5)'))
-    // the whole-picture crop for tall phones went with it
-    expect(css).not.toMatch(/@media \(max-aspect-ratio: 3\/5\) \{/)
+    expect(css).toMatch(/\.login-stage \{[^}]*linear-gradient\(to bottom, var\(--login-sky\), var\(--login-field\)\)/)
   })
 
   it('under forced colours the decorative picture steps back to the system canvas', () => {
@@ -204,7 +192,7 @@ describe('the retired spotlight architecture stays retired', () => {
     expect(scene).toContain('background-color: var(--environment-daylight-field);')
     expect(scene).toMatch(/\.scene-wallpaper__art \{[^}]*object-fit: cover;/)
     expect(styles(scene)).not.toMatch(/backdrop-filter|filter:|blur\(|opacity/)
-    // and it crowns a phone-shaped stage exactly as the sign-in room does
+    // the welcome room retains its own short wallpaper above the content
     expect(scene).toContain('@media (max-width: 640px), (max-aspect-ratio: 3/5) {')
     expect(scene).toMatch(/\.scene-wallpaper \{[^}]*mask-image: linear-gradient\(to bottom, black 45%, transparent\);/)
     const tokens = read('styles/tokens.css')
@@ -248,21 +236,13 @@ describe('one cursor per stage', () => {
     }
   })
 
-  it('the wake reads the spotlight’s raw pointer, never its eased light', () => {
-    // The eased light chases the hand by design (0.12 per frame, ~7 frames);
-    // a wake fed from it trails the pointer — the defect the Login rework fixed.
-    expect(read(LOGIN)).toMatch(/const spotlight = useGlassSpotlight\(/)
-    expect(template(read(LOGIN))).toMatch(/<RefractionField[\s\S]*?:light="spotlight"/)
+  it('the standalone field reads the raw pointer, never the eased light', () => {
     expect(read(WAKE_VIEW)).toContain('cursor: props.light.cursor')
     expect(read(WAKE_VIEW)).not.toMatch(/props\.light\.smoothedCursor/)
   })
 
-  it('RefractionField mounts only inside a stage that owns the spotlight', () => {
-    const hosts = sourceFiles(SRC)
-      .filter((file) => !file.endsWith('RefractionField.vue'))
-      .filter((file) => /<RefractionField[\s>]/.test(readFileSync(file, 'utf8')))
-    expect(hosts.map(relative)).toEqual([LOGIN])
-    for (const host of hosts) expect(readFileSync(host, 'utf8')).toMatch(/useGlassSpotlight\(/)
+  it('keeps the pointer lens out of the shared components entry point', () => {
+    expect(read('components/index.ts')).not.toContain('RefractionField')
   })
 
   it('the canvas exists only under the gate', () => {

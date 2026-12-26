@@ -43,19 +43,15 @@ onMounted(loadSystemInfo)
 // --- Appearance / language — instant local apply, persisted in the background ---
 
 const preferenceErrorKey = ref<string | null>(null)
-const savingColor = ref(false)
 const colorError = ref(false)
 
 async function selectColor(color: XiaotuanColor) {
-  if (savingColor.value || color === appStore.xiaotuanColor) return
+  if (appStore.savingColor || color === appStore.xiaotuanColor) return
   colorError.value = false
-  savingColor.value = true
   try {
     await appStore.updatePreferences({ xiaotuanColor: color })
   } catch {
     colorError.value = true
-  } finally {
-    savingColor.value = false
   }
 }
 
@@ -151,20 +147,28 @@ async function saveGoal() {
     <section class="section">
       <h2 id="xiaotuan-title" class="section-title">{{ t('settings.xiaotuan.title') }}</h2>
       <AppCard variant="flat">
-        <div class="palette" role="radiogroup" aria-labelledby="xiaotuan-title" :aria-busy="savingColor">
+        <div class="palette" role="radiogroup" aria-labelledby="xiaotuan-title" :aria-busy="appStore.savingColor">
           <label v-for="color in xiaotuanColors" :key="color" class="color-choice">
             <input
               type="radio"
               name="xiaotuan-color"
               :value="color"
               :checked="appStore.xiaotuanColor === color"
-              :disabled="savingColor && appStore.xiaotuanColor !== color"
+              :disabled="appStore.savingColor && appStore.xiaotuanColor !== color"
               @change="selectColor(color)"
             />
             <XiaotuanAvatar :size="56" :color="color" />
             <span>{{ t(`settings.xiaotuan.${color}`) }}</span>
           </label>
         </div>
+        <label class="show-companion">
+          <input
+            type="checkbox"
+            :checked="appStore.showCompanion"
+            @change="appStore.setCompanionVisible(!appStore.showCompanion)"
+          />
+          {{ t('companion.show') }}
+        </label>
       </AppCard>
       <p v-if="colorError" class="color-error" role="alert">{{ t('settings.xiaotuan.error') }}</p>
     </section>
@@ -286,6 +290,17 @@ async function saveGoal() {
   margin: 0;
   font-size: var(--text-sm);
   color: var(--color-text-secondary);
+}
+
+.show-companion {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  margin-top: var(--space-2);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  accent-color: var(--color-primary);
 }
 
 .palette {

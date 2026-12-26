@@ -243,6 +243,10 @@
      max(material radius − total inset, --radius-md) — never computed per
      instance. The chrome control token is the dock item: 30 − 8 − 8 = 14px. */
   --material-radius-chrome: 30px;
+  /* Swatches matched to the three Xiaotuan illustrations. Decorative only. */
+  --companion-pink: oklch(0.84 0.094 3);
+  --companion-lemon: oklch(0.93 0.155 101);
+  --companion-iris: oklch(0.77 0.115 299);
   --material-radius-hero: 28px;
   --material-radius-floating: 16px;
   --material-inset: 0.5rem;

@@ -36,6 +36,10 @@ export const useAppStore = defineStore('app', {
     locale: DEFAULT_LOCALE as AppLocale,
     dailyGoalMinutes: DEFAULT_DAILY_GOAL_MINUTES,
     xiaotuanColor: 'pink' as XiaotuanColor,
+    savingColor: false,
+    showCompanion: true,
+    preferenceOwner: null as string | null,
+    preferenceSession: 0,
     /** Desktop sidebar collapsed to an icon rail. Persisted; irrelevant on mobile (drawer). */
     sidebarCollapsed: false,
     /**
@@ -82,6 +86,22 @@ export const useAppStore = defineStore('app', {
       localStorage.setItem(SIDEBAR_STORAGE_KEY, this.sidebarCollapsed ? '1' : '0')
     },
 
+    // Visibility is a per-device choice. Only the colour syncs across devices.
+    selectPreferenceOwner(userId: string | null) {
+      this.preferenceSession++
+      this.preferenceOwner = userId
+      this.savingColor = false
+      this.xiaotuanColor = 'pink'
+      this.showCompanion = !userId || localStorage.getItem('alp.companion.' + userId) !== '0'
+    },
+
+    setCompanionVisible(show: boolean) {
+      this.showCompanion = show
+      if (this.preferenceOwner) {
+        localStorage.setItem('alp.companion.' + this.preferenceOwner, show ? '1' : '0')
+      }
+    },
+
     setThemeMode(mode: ThemeMode) {
       this.themeMode = mode
       localStorage.setItem(THEME_STORAGE_KEY, mode)
@@ -114,8 +134,10 @@ export const useAppStore = defineStore('app', {
      * next successful sync.
      */
     async reconcileFromServer() {
+      const session = this.preferenceSession
       try {
-        this.applyServerPreferences(await getPreferences())
+        const prefs = await getPreferences()
+        if (session === this.preferenceSession) this.applyServerPreferences(prefs)
       } catch {
         // Offline or transient error — keep the local values.
       }
@@ -127,18 +149,33 @@ export const useAppStore = defineStore('app', {
      * on failure so the caller can surface an inline error.
      */
     async updatePreferences(payload: UpdatePreferencesPayload) {
+      const session = this.preferenceSession
+      if (payload.xiaotuanColor && this.savingColor) return
       if (payload.theme) this.setThemeMode(payload.theme)
       if (payload.locale) this.setLocale(payload.locale)
       if (payload.dailyGoalMinutes !== undefined) this.dailyGoalMinutes = payload.dailyGoalMinutes
       const previousColor = this.xiaotuanColor
-      if (payload.xiaotuanColor) this.xiaotuanColor = payload.xiaotuanColor
+      if (payload.xiaotuanColor) {
+        this.savingColor = true
+        this.xiaotuanColor = payload.xiaotuanColor
+      }
       try {
-        this.applyServerPreferences(await updatePreferencesApi(payload))
+        const saved = await updatePreferencesApi(payload)
+        if (session !== this.preferenceSession) return
+        // An older theme response must not overwrite a newer colour selection.
+        if (payload.theme && this.themeMode === payload.theme) this.setThemeMode(saved.theme)
+        if (payload.locale && this.locale === payload.locale) this.setLocale(saved.locale)
+        if (payload.dailyGoalMinutes !== undefined && this.dailyGoalMinutes === payload.dailyGoalMinutes) {
+          this.dailyGoalMinutes = saved.dailyGoalMinutes
+        }
+        if (payload.xiaotuanColor) this.xiaotuanColor = saved.xiaotuanColor
       } catch (error) {
-        if (payload.xiaotuanColor && this.xiaotuanColor === payload.xiaotuanColor) {
+        if (session === this.preferenceSession && payload.xiaotuanColor) {
           this.xiaotuanColor = previousColor
         }
         throw error
+      } finally {
+        if (session === this.preferenceSession && payload.xiaotuanColor) this.savingColor = false
       }
     },
   },

@@ -43,7 +43,7 @@ const SRC = fileURLToPath(new URL('../../..', import.meta.url))
  *
  * Phase B5 corrected what this list *is*. Its entries are the **fork count**
  * — the files that own a mount of the primitive — not the budget. The budget is
- * counted in logical surfaces (recipe × host × role) and is **6** since the
+ * counted in logical surfaces (recipe × host × role) and rose to six with the
  * note editor's link suggestions (2026-10-21): `GlassDock` is one file mounted
  * in two hosts, and on the landing it mounts the primitive a second time for
  * its selection lens — none of which this assertion can see.
@@ -52,6 +52,7 @@ const SRC = fileURLToPath(new URL('../../..', import.meta.url))
  * SponsorPanel) deliberately carry no glass and must stay that way.
  */
 const ALLOWED = {
+  'components/experience/StudyGlass.vue': 'shared rail, companion and exam controls',
   'components/experience/GlassDock.vue': 'the persistent landing dock',
   'views/LoginView.vue': 'the sign-in card',
   'features/notes/editor/NoteSelectionToolbar.vue': 'Phase 16 transient AI toolbar',
@@ -227,9 +228,9 @@ describe('optical glass budget', () => {
  * stopped mounting it fails immediately.
  */
 describe('the material surface registry', () => {
-  it('counts six logical surfaces — B5, the A1 lens and the note editor’s link popover', () => {
+  it('counts nine logical surfaces including the three study controls', () => {
     expect(MATERIAL_SURFACES).toHaveLength(MATERIAL_BUDGET)
-    expect(MATERIAL_BUDGET).toBe(6)
+    expect(MATERIAL_BUDGET).toBe(9)
     expect(new Set(MATERIAL_SURFACES.map((surface) => surface.id)).size).toBe(MATERIAL_BUDGET)
   })
 
@@ -302,7 +303,19 @@ describe('the material surface registry', () => {
     expect(layout).not.toMatch(/\.app-dock(-anchor)?\s*\{[^}]*display:\s*none/)
   })
 
-  it('no travelling light lives in the shell — the dock stands statically', () => {
+  it('mounts only one navigation surface and never offers AI during an exam', () => {
+    const source = (path: string) => readFileSync(join(SRC, path), 'utf8')
+    const layout = source('layouts/AppLayout.vue')
+    expect(layout).toMatch(/<aside v-if="!isCompact"[^>]*>\s*<StudyGlass kind="rail"/)
+    expect(layout).toContain("route.name !== 'ai-tutor'")
+    expect(layout).toContain('v-if="auth.user && companionVisible"')
+    expect(layout).toContain(':key="auth.user.id"')
+    expect(source('features/ai-tutor/XiaotuanWindow.vue').match(/<StudyGlass\b/g)).toHaveLength(1)
+    expect(source('features/papers/PaperExamView.vue')).not.toContain('XiaotuanWindow')
+    expect(source('views/LoginView.vue')).not.toMatch(/StudyGlass|XiaotuanWindow/)
+  })
+
+  it('no stage-wide travelling light lives in the shell', () => {
     // Usage, not prose: the layout's docblock explains *why* there is no
     // spotlight here, and saying so must not trip the guard. An import or a
     // call is what would actually put a light in `layouts/`.

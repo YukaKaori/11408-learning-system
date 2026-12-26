@@ -17,8 +17,8 @@ import type { MaterialPreset } from '../materials'
  *
  * Three numbers travel together, and all three are asserted from this table:
  *
- *   budget       logical surfaces        6   (this file's length)
- *   fork count   files mounting the primitive   4   (distinct `recipe` values)
+ *   budget       logical surfaces        9   (this file's length)
+ *   fork count   files mounting the primitive   5   (distinct `recipe` values)
  *   concurrency  primitives in the DOM at once  3   (measured at the real
  *                surface with the `verify` skill, never by regex — recorded
  *                here so the number has one home)
@@ -65,6 +65,33 @@ export interface MaterialSurface {
 }
 
 export const MATERIAL_SURFACES: ReadonlyArray<MaterialSurface> = [
+  {
+    id: 'study-rail',
+    recipe: 'components/experience/StudyGlass.vue',
+    host: 'layouts/AppLayout.vue',
+    role: 'slab',
+    preset: 'chrome',
+    mount: '<StudyGlass kind="rail"',
+    presence: 'desktop navigation, mutually exclusive with the compact dock',
+  },
+  {
+    id: 'study-companion',
+    recipe: 'components/experience/StudyGlass.vue',
+    host: 'features/ai-tutor/XiaotuanWindow.vue',
+    role: 'slab',
+    preset: 'chrome',
+    mount: '<StudyGlass kind="companion"',
+    presence: 'one shared surface for the launcher and chat, never in a timed exam',
+  },
+  {
+    id: 'exam-controls',
+    recipe: 'components/experience/StudyGlass.vue',
+    host: 'features/papers/PaperExamView.vue',
+    role: 'slab',
+    preset: 'chrome',
+    mount: '<StudyGlass kind="exam"',
+    presence: 'standalone exam route, outside the shell',
+  },
   {
     id: 'landing-dock',
     recipe: 'components/experience/GlassDock.vue',
@@ -126,13 +153,14 @@ export const MATERIAL_SURFACES: ReadonlyArray<MaterialSurface> = [
  * (decision B), 4 → 5 by Amendment A1 for the landing dock's lens, and 5 → 6
  * in the 2026-10-21 pass for the note editor's link suggestions.
  */
-export const MATERIAL_BUDGET = 6
+// The rail, companion and exam controls all reuse one additional recipe.
+export const MATERIAL_BUDGET = 9
 
 /**
  * Files that mount the primitive. Unchanged by B5 and A1 — both add roles, not
  * files; 3 → 4 with the link suggestions, a recipe of their own.
  */
-export const MATERIAL_FORK_COUNT = 4
+export const MATERIAL_FORK_COUNT = 5
 
 /**
  * Primitives simultaneously in the DOM on any one screen. Measured, not

@@ -100,6 +100,23 @@ describe('Xiaotuan color', () => {
     await expect(pending).rejects.toThrow('offline')
     expect(store.xiaotuanColor).toBe('pink')
   })
+
+  it('isolates visibility and ignores a late colour response after an account switch', async () => {
+    const store = await bootStore()
+    const { updatePreferences } = await import('@/api/modules/preferences')
+    store.selectPreferenceOwner('A')
+    store.setCompanionVisible(false)
+    vi.mocked(updatePreferences).mockResolvedValueOnce({
+      theme: 'light', locale: 'zh-CN', dailyGoalMinutes: 480, xiaotuanColor: 'iris',
+    })
+    const pending = store.updatePreferences({ xiaotuanColor: 'iris' })
+    store.selectPreferenceOwner('B')
+    await pending
+    expect(store.showCompanion).toBe(true)
+    expect(store.xiaotuanColor).toBe('pink')
+    store.selectPreferenceOwner('A')
+    expect(store.showCompanion).toBe(false)
+  })
 })
 
 describe('app store — theme in system mode', () => {

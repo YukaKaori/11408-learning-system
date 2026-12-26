@@ -43,6 +43,94 @@
   initial-value: 0;
 }
 
+/* The same highlight on the login lens and the two study indicators.
+   The latter ride on the existing pane without a second backdrop filter. */
+html:not([data-glass-tier='dense']) .login-stage .glass-surface.dock-lens,
+html:not([data-glass-tier='dense']) .arc-navigation .rail-indicator,
+html:not([data-glass-tier='dense']) .arc-navigation .dock-indicator {
+  background: linear-gradient(
+    155deg,
+    light-dark(rgb(255 255 255 / 72%), rgb(255 255 255 / 20%)),
+    light-dark(rgb(255 255 255 / 40%), rgb(255 255 255 / 9%))
+  );
+  box-shadow:
+    0 1px 2px color-mix(in srgb, var(--landing-ink) 6%, transparent),
+    0 4px 12px -5px color-mix(in srgb, var(--landing-ink) 22%, transparent);
+}
+
+html:not([data-glass-tier='dense']) .arc-navigation :is(.rail-indicator, .dock-indicator) {
+  border-radius: var(--radius-full);
+  outline: 1px solid light-dark(color-mix(in srgb, white 72%, transparent), color-mix(in srgb, white 23%, transparent));
+  outline-offset: -1px;
+}
+
+/* The work and the reading panes keep the app palette. Only the controls
+   on the navigation rail and the companion window use these facets. */
+.study-glass[data-study='rail'] .app-sidebar {
+  --color-text-tertiary: var(--color-text-secondary);
+}
+
+.study-glass[data-study='rail'] .nav-item {
+  border-radius: var(--radius-full);
+  gap: var(--space-3);
+  padding-inline: var(--space-3);
+}
+
+.study-glass[data-study='rail'] .nav-item:hover {
+  background: color-mix(in oklch, var(--color-surface) 34%, transparent);
+}
+
+html:not([data-glass-tier='dense']) .study-glass[data-study='rail'] .nav-item:is(.router-link-active, .in-section) {
+  color: color-mix(in oklch, var(--color-primary) 62%, var(--color-text));
+  background: transparent;
+  box-shadow: none;
+  font-weight: 600;
+}
+
+html:not([data-glass-tier='dense']) .app-dock .dock-item.is-active .dock-item__label {
+  font-weight: 600;
+}
+
+.study-glass[data-study='rail'] :is(.control-group, .user-row) {
+  background: color-mix(in oklch, var(--color-primary) 7%, transparent);
+  border-radius: var(--radius-lg);
+}
+
+.study-glass[data-study='rail'] .control-chip {
+  border-radius: calc(var(--radius-lg) - 2px);
+}
+
+.study-glass[data-study='companion'] .companion-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  color: var(--color-text-secondary);
+  border: 0;
+  background: transparent;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+  width: 36px;
+  height: 36px;
+}
+
+.study-glass[data-study='companion'] .companion-icon:hover {
+  color: var(--color-text);
+  background: var(--color-primary-soft);
+}
+
+.study-glass :is(button, a, textarea):focus-visible {
+  outline: 2px solid var(--color-focus-ring);
+  outline-offset: -2px;
+}
+
+@media (pointer: coarse) {
+  .study-glass[data-study='companion'] .companion-icon { width: 44px; height: 44px; }
+}
+
+@media (forced-colors: active) {
+  .study-glass .nav-item:is(.router-link-active, .in-section) { outline: 2px solid Highlight; }
+}
+
 @property --glass-focus {
   syntax: '<number>';
   inherits: true;
@@ -558,49 +646,106 @@ html:not([data-glass-tier='dense']) [data-material-backdrop='light'] [data-mater
 }
 
 /* ------------------------------------------------------------------ */
-/* The same facets on a clear slab in a daylight room (2026-10-21)     */
+/* Sign-in controls over the Arc wallpaper                             */
 /* ------------------------------------------------------------------ */
 
-/*
- * The sign-in slab's controls once its backdrop is light. The vocabulary is
- * the one above with its polarity turned: a pane carved into clear glass over
- * a white room reads by a faint ink recess and a light exit lip, not by a
- * white haze on smoke. Only what was drawn in light changes — the moving
- * reflection (brighter here: it has to show on a bright pane), the brand
- * button, the check mark and the press settle are the shared skins above.
- * Not in tier C, where the slab is smoke and the dusk skins are the right
- * ones. The unchecked box only: a checked box keeps the shared brand fill.
- */
+[data-material='hero'] .glass-material .app-input.size-lg,
+[data-material='hero'] .glass-material .app-button.variant-solid.tone-primary {
+  height: 46px;
+  border-radius: 14px;
+}
+
+[data-material='hero'] .glass-material .app-input.size-lg {
+  padding-inline: var(--space-4);
+  background-color: color-mix(in srgb, white 5%, transparent);
+  box-shadow: inset 0 1px 0 color-mix(in srgb, white 7%, transparent);
+}
+
+[data-material='hero'] .glass-material .app-input.size-lg:focus-within {
+  box-shadow: 0 0 0 3px var(--color-primary-soft);
+}
+
+[data-material='hero'] .glass-material .field-label {
+  padding-inline-start: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 550;
+}
+
+/* Keep secondary controls legible over moving highlights on the dark shots. */
+[data-material-backdrop='dark'] .login-card .glass-material {
+  --on-glass-text-dim: color-mix(in srgb, var(--landing-paper) 86%, transparent);
+  --on-glass-text-faint: color-mix(in srgb, var(--landing-paper) 69%, transparent);
+}
+
+[data-material-backdrop='dark'] .login-card .glass-material .app-input.size-lg {
+  background-color: color-mix(in srgb, var(--landing-ink) 32%, transparent);
+  background-image:
+    radial-gradient(
+      145px 76px at var(--glass-light-x, 50%) var(--glass-light-y, 50%),
+      color-mix(in srgb, white calc(var(--glass-light-strength, 0) * 6%), transparent),
+      transparent
+    ),
+    linear-gradient(to bottom, color-mix(in srgb, white 8%, transparent), color-mix(in srgb, white 5%, transparent));
+}
+
+[data-material-backdrop='dark'] .login-card .glass-material .app-button.variant-plain {
+  color: var(--landing-accent-tint);
+}
+
+[data-material-backdrop='dark'] .login-card .glass-check input:not(:checked) + .glass-check__box {
+  border-color: color-mix(in srgb, white 52%, transparent);
+  box-shadow: none;
+}
+
+[data-material='hero'] .glass-material .app-button.variant-solid.tone-primary,
+[data-material='hero'] .glass-material .app-button.variant-solid.tone-primary:hover:not(:disabled) {
+  border-color: transparent;
+  font-weight: 600;
+  background-color: var(--landing-accent-ink);
+  background-image:
+    radial-gradient(
+      150px 80px at var(--glass-light-x, 50%) var(--glass-light-y, 50%),
+      color-mix(in srgb, white calc(var(--glass-light-strength, 0) * 8%), transparent),
+      transparent
+    ),
+    linear-gradient(115deg, var(--landing-accent), var(--landing-accent-ink));
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, white 22%, transparent),
+    0 6px 16px -6px color-mix(in srgb, var(--landing-accent-ink) 50%, transparent);
+}
+
+[data-material='hero'] .glass-material .app-button.variant-solid.tone-primary:hover:not(:disabled) {
+  box-shadow: 0 8px 20px -6px color-mix(in srgb, var(--landing-accent-ink) 56%, transparent);
+}
+
+[data-material='hero'] .glass-material .app-button.variant-solid.tone-primary:active:not(:disabled) {
+  background: var(--landing-accent-ink);
+}
+
+/* Daylight uses translucent white fields. A soft edge separates the input
+   from the surrounding image without a second inset around each label. */
 html:not([data-glass-tier='dense']) [data-material-backdrop='light'] [data-material='hero'] .glass-material .app-input {
-  border-color: color-mix(in oklch, var(--material-rim-ink) 18%, transparent);
+  border-color: color-mix(in srgb, white 65%, transparent);
+  background-color: color-mix(in srgb, white 44%, transparent);
   background-image:
     radial-gradient(
       circle 150px at var(--glass-light-x, 50%) var(--glass-light-y, 50%),
       color-mix(
         in oklch,
-        white calc(var(--glass-light-strength, 0) * (0.4 + var(--glass-proximity, 0) * 0.6) * 30%),
+        white calc(var(--glass-light-strength, 0) * var(--glass-proximity, 0) * 24%),
         transparent
       ),
       transparent 72%
-    ),
-    linear-gradient(
-      to bottom,
-      color-mix(in oklch, var(--material-rim-ink) 6%, transparent),
-      color-mix(in oklch, var(--material-rim-ink) 3%, transparent)
     );
   box-shadow:
-    inset 0 1px 4px color-mix(in oklch, var(--material-rim-ink) 10%, transparent),
-    inset 0 1px 0 color-mix(in oklch, var(--material-rim-ink) 8%, transparent),
-    inset 0 -1px 0 color-mix(in oklch, white 55%, transparent);
+    0 0 0 1px color-mix(in srgb, var(--material-rim-ink) 5%, transparent),
+    0 2px 6px color-mix(in srgb, var(--material-rim-ink) 4%, transparent);
 }
 
 html:not([data-glass-tier='dense']) [data-material-backdrop='light'] [data-material='hero'] .glass-material .app-input:focus-within {
   border-color: var(--color-primary);
-  box-shadow:
-    inset 0 1px 4px color-mix(in oklch, var(--material-rim-ink) 10%, transparent),
-    inset 0 1px 0 color-mix(in oklch, var(--material-rim-ink) 8%, transparent),
-    inset 0 -1px 0 color-mix(in oklch, white 55%, transparent),
-    0 0 0 3px var(--color-primary-soft);
+  background-color: color-mix(in srgb, white 60%, transparent);
+  box-shadow: 0 0 0 3px var(--color-primary-soft);
 }
 
 html:not([data-glass-tier='dense']) [data-material-backdrop='light'] [data-material='hero'] .glass-material .app-button.variant-ghost:hover:not(:disabled) {
@@ -616,12 +761,8 @@ html:not([data-glass-tier='dense']) [data-material-backdrop='light'] [data-mater
 
 html:not([data-glass-tier='dense']) [data-material-backdrop='light'] [data-material='hero'] .glass-check input:not(:checked) + .glass-check__box {
   border-color: color-mix(in oklch, var(--material-rim-ink) 34%, transparent);
-  background-image: linear-gradient(
-    to bottom,
-    color-mix(in oklch, var(--material-rim-ink) 6%, transparent),
-    color-mix(in oklch, var(--material-rim-ink) 2%, transparent)
-  );
-  box-shadow: inset 0 1px 2px color-mix(in oklch, var(--material-rim-ink) 14%, transparent);
+  background: color-mix(in srgb, white 40%, transparent);
+  box-shadow: none;
 }
 
 html:not([data-glass-tier='dense']) [data-material-backdrop='light'] [data-material='hero'] .glass-check:hover input:not(:checked) + .glass-check__box {

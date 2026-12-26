@@ -43,10 +43,10 @@ export async function* parseSseStream(
     const { done, value } = await reader.read()
     if (done) break
     buffer += decoder.decode(value, { stream: true })
-    let separator: number
-    while ((separator = buffer.indexOf('\n\n')) !== -1) {
-      const block = buffer.slice(0, separator)
-      buffer = buffer.slice(separator + 2)
+    let separator: RegExpExecArray | null
+    while ((separator = /\r?\n\r?\n/.exec(buffer))) {
+      const block = buffer.slice(0, separator.index)
+      buffer = buffer.slice(separator.index + separator[0].length)
       yield parseEventBlock(block)
     }
   }
@@ -86,11 +86,14 @@ export async function openSseStream(
 
   let response = await postSse(url, payload, signal)
   if (response.status === 401) {
+    signal?.throwIfAborted()
     await refreshTokenAfterUnauthorized()
+    signal?.throwIfAborted()
     response = await postSse(url, payload, signal)
   }
-  if (!response.ok || !response.body) {
-    throw new AiStreamError(-1, `AI stream request failed (${response.status})`)
+  if (!response.ok || !response.body || response.headers.get('content-type')?.includes('application/json')) {
+    const data = await response.json().catch(() => null)
+    throw new AiStreamError(typeof data?.code === 'number' ? data.code : response.status, 'AI stream unavailable')
   }
   return response.body.getReader()
 }

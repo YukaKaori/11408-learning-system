@@ -110,6 +110,24 @@ describe('createIndicatorMotion', () => {
     expect(motion.current).toEqual(b)
   })
 
+  it('travels between equal-width rail rows, retargets mid-flight and settles exactly', () => {
+    const f = frames()
+    const motion = createIndicatorMotion(() => {}, { ...f, vertical: true })
+    motion.place(a)
+    motion.travel({ ...a, y: 408 })
+    f.step()
+    const first = motion.current!.y
+    expect(first).toBeGreaterThan(a.y)
+    expect(first).toBeLessThan(408)
+    expect(motion.settled).toBe(false)
+    motion.travel(a)
+    f.step()
+    expect(motion.current!.y).toBeLessThan(first)
+    expect(f.run()).toBeLessThan(80)
+    expect(motion.current).toEqual(a)
+    expect(f.pending).toBe(0)
+  })
+
   it('interpolates width independently of position (wide → narrow)', () => {
     const f = frames()
     const writes: IndicatorGeometry[] = []
@@ -259,10 +277,7 @@ describe('the indicator is a light on the bar, not a material', () => {
 })
 
 /**
- * Amendment A1 — the selection lens (`navigation.md` §4). The owner asked for
- * the iPhone behaviour: a glass block that is bigger than the light and, under
- * the hand, taller than the bar. The contract that keeps it inside the house
- * rules is pinned here.
+ * The selection lens stays centred and inside the bar throughout a gesture.
  */
 describe('A1 — the selection lens', () => {
   const dock = read('components/experience/GlassDock.vue')
@@ -293,7 +308,7 @@ describe('A1 — the selection lens', () => {
     expect(template).toMatch(/class="dock-frame"\s+data-material="chrome"/)
   })
 
-  it('lifts by transform only, damped, and not at all under reduced motion', () => {
+  it('lifts by transform only on motion-enabled desktops', () => {
     const rest = block('.dock-lens-track > .dock-lens')
     const lifted = block('.dock-frame.is-lifted > .dock-lens-track > .dock-lens')
     expect(rest).toMatch(/transition: transform \d+ms var\(--ease-out\)/)
@@ -301,16 +316,23 @@ describe('A1 — the selection lens', () => {
     expect(dock).not.toMatch(/transition:[^;]*\b(backdrop-)?filter\b/)
     expect(dock).not.toMatch(/--ease-spring/)
     expect(dock).toMatch(
-      /@media \(prefers-reduced-motion: reduce\) \{\s*\.dock-frame\.is-lifted > \.dock-lens-track > \.dock-lens \{\s*transform: none;/,
+      /@media \(prefers-reduced-motion: reduce\), \(max-width: 640px\), \(hover: none\), \(pointer: coarse\) \{\s*\.dock-frame\.is-lifted > \.dock-lens-track > \.dock-lens \{\s*transform: none;/,
     )
   })
 
-  it('stands taller than the bar when lifted: cell × lift > cell + 2 × inset', () => {
-    const cell = parseFloat(dock.match(/--dock-cell: (\d+)px/)?.[1] ?? '0')
+  it('centres the capsule on the selected cell and keeps both margins during travel', () => {
+    const track = block('.dock-lens-track')
+    expect(track).toContain('top: 50%')
+    expect(track).toContain('var(--nav-indicator-w, 0px) / 2 - 50%')
+    expect(track).toContain('-50%')
+    expect(track).not.toContain('--nav-indicator-y')
+    const cells = [...dock.matchAll(/--dock-cell: (\d+)px/g)].map(m => Number(m[1]))
+    expect(cells).toEqual([56, 48])
     const lift = parseFloat(dock.match(/--dock-lens-lift: ([\d.]+)/)?.[1] ?? '0')
     const inset = 8 // --material-inset, 0.5rem
-    expect(cell).toBeGreaterThanOrEqual(44) // the touch floor
-    expect(cell * lift).toBeGreaterThan(cell + 2 * inset)
+    expect(lift).toBeGreaterThanOrEqual(1)
+    for (const cell of cells) expect(cell * lift).toBeLessThan(cell + 2 * inset)
+    expect(156 * lift).toBeLessThan(156 + 8) // maximum width plus the gutter
   })
 
   it('a drag captures the pointer only past the threshold, so a click still reaches its button', () => {

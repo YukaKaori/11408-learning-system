@@ -1,9 +1,11 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import AppHeader from './AppHeader.vue'
 import AppSidebar from './AppSidebar.vue'
+import StudyGlass from '@/components/experience/StudyGlass.vue'
+import { useAuthStore } from '@/stores/auth'
 import AppDrawer from '@/components/AppDrawer.vue'
 import GlassDock, { type DockItem } from '@/components/experience/GlassDock.vue'
 import type { IconName } from '@/components'
@@ -12,10 +14,13 @@ import { useScrollEdge } from '@/composables/useScrollEdge'
 import { useAppStore } from '@/stores/app'
 import { useFocusStore } from '@/stores/focus'
 
+const XiaotuanWindow = defineAsyncComponent(() => import('@/features/ai-tutor/XiaotuanWindow.vue'))
 const mobileNavOpen = ref(false)
 const appStore = useAppStore()
+const auth = useAuthStore()
 const focusStore = useFocusStore()
 const route = useRoute()
+const companionVisible = computed(() => route.name !== 'ai-tutor' && appStore.showCompanion)
 const router = useRouter()
 const { t } = useI18n()
 
@@ -32,19 +37,13 @@ const backdrop = computed<MaterialBackdrop>(() => (appStore.isDark ? 'dark' : 'l
 /*
  * `navigation.md` §4: the authenticated shell's mobile navigation is the
  * landing's `GlassDock` recipe with items as data, mounted ONCE here, fixed and
- * inset, with content passing under it. The desktop rail stays solid (it
- * displaces content and transmits nothing), so the dock is the shell's only
- * material surface — the fourth logical instance of the budget
- * (`components.md` §1, registry in `experience/__tests__/materialSurfaces.ts`).
+ * inset, with content passing under it. The desktop rail floats over a quiet
+ * colour field. It and the dock are mutually exclusive.
  *
  * The bar is mounted behind a `v-if` on a mounted-time media query, not hidden
  * with CSS: a `display: none` dock would still carry a live SVG filter chain
- * and a ResizeObserver on every desktop session. Desktop mounts zero
- * primitives at rest, mobile exactly one — and that is measurable.
- *
- * No travelling light lives in `layouts/`: there is no `useGlassSpotlight`
- * here, so `--glass-light-strength` stays 0 by construction and the dock
- * stands statically. That IS its mobile appearance (`SKILL.md` §4).
+ * and a ResizeObserver on every desktop session. Each surface owns its
+ * local light. There is no page-wide pointer effect.
  */
 
 /** The width at which the rail gives way to the dock — matches the CSS step. */
@@ -167,12 +166,14 @@ watch(mobileNavOpen, (open, wasOpen) => {
 </script>
 
 <template>
-  <div class="layout" :data-material-backdrop="backdrop">
+  <div class="layout" :data-material-backdrop="backdrop" :class="{ 'has-companion': companionVisible }">
     <AppHeader @toggle-nav="openNav('header')" />
 
     <div class="body">
-      <aside class="sidebar-static" :class="{ collapsed: appStore.sidebarCollapsed }">
-        <AppSidebar />
+      <aside v-if="!isCompact" class="sidebar-static arc-navigation" :class="{ collapsed: appStore.sidebarCollapsed }">
+        <StudyGlass kind="rail">
+          <AppSidebar rail />
+        </StudyGlass>
       </aside>
 
       <AppDrawer v-model="mobileNavOpen" direction="ltr" size="272" class="sidebar-drawer">
@@ -184,6 +185,11 @@ watch(mobileNavOpen, (open, wasOpen) => {
       </main>
     </div>
 
+    <XiaotuanWindow
+      v-if="auth.user && companionVisible"
+      :key="auth.user.id"
+    />
+
     <!--
       The dock sits outside `.body` but inside the stage that declares the
       backdrop, so `[data-material-backdrop] [data-material='chrome']` still
@@ -191,7 +197,7 @@ watch(mobileNavOpen, (open, wasOpen) => {
       recipe owns the material (`components.md` §5 — layout belongs to the
       caller).
     -->
-    <div v-if="isCompact" class="app-dock-anchor">
+    <div v-if="isCompact" class="app-dock-anchor arc-navigation">
       <GlassDock
         ref="dockRef"
         class="app-dock"
@@ -211,6 +217,11 @@ watch(mobileNavOpen, (open, wasOpen) => {
   display: flex;
   flex-direction: column;
   height: 100%;
+  background:
+    radial-gradient(ellipse 420px 70% at -2% 12%, color-mix(in oklch, var(--color-primary) 23%, transparent), transparent),
+    radial-gradient(ellipse 440px 70% at 5% 105%, color-mix(in oklch, var(--color-info) 14%, transparent), transparent),
+    radial-gradient(ellipse 52% 60% at 100% 0%, var(--color-primary-soft), transparent),
+    var(--color-bg);
 }
 
 .body {
@@ -220,23 +231,45 @@ watch(mobileNavOpen, (open, wasOpen) => {
 }
 
 .sidebar-static {
+  position: relative;
+  container-type: inline-size;
   width: var(--sidebar-width);
   flex-shrink: 0;
-  border-right: var(--border-width-sm) solid var(--color-border);
-  background-color: var(--color-surface);
-  transition:
-    width var(--duration-base) var(--ease-out),
-    background-color var(--duration-base) var(--ease-out),
-    border-color var(--duration-base) var(--ease-out);
+  padding: var(--space-3) 0 var(--space-3) var(--space-3);
+  transition: width var(--duration-base) var(--ease-out);
+}
+
+/* Quiet colour behind the clear rail, fading into the reading surface. */
+html:not([data-glass-tier='dense']) .sidebar-static::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 95% 32% at 0 48%, color-mix(in oklch, var(--companion-pink) 24%, transparent), transparent),
+    radial-gradient(ellipse 75% 28% at 40% 82%, color-mix(in oklch, var(--companion-iris) 21%, transparent), transparent);
 }
 
 .sidebar-static.collapsed {
-  width: var(--sidebar-width-collapsed);
+  width: calc(var(--sidebar-width-collapsed) + var(--space-3));
 }
 
 .content {
   flex: 1;
+  min-width: 0;
   overflow-y: auto;
+}
+
+/* When there is room, leave a clear lane for the launcher outside the
+   reading column. Keep the original width on narrow, dense workspaces. */
+@media (min-width: 1120px) {
+  .has-companion .content {
+    padding-inline-end: 68px;
+  }
+}
+
+@media (forced-colors: active), (prefers-reduced-transparency: reduce) {
+  .layout { background: var(--color-bg); }
 }
 
 /*
