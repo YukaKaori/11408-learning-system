@@ -10,7 +10,7 @@ import { useAuthStore } from '@/stores/auth'
 import { useFocusStore } from '@/stores/focus'
 import { SUPPORTED_LOCALES, type AppLocale } from '@/locales'
 
-const props = defineProps<{ rail?: boolean }>()
+const props = defineProps<{ rail?: boolean; pendingPath?: string }>()
 defineEmits<{ navigate: [] }>()
 
 const { t } = useI18n()
@@ -26,12 +26,21 @@ const sidebar = ref<HTMLElement | null>(null)
 if (props.rail) {
   const activeLink = shallowRef<HTMLElement | null>(null)
   function selectLink() {
+    if (props.pendingPath && sidebar.value) {
+      const href = router.resolve(props.pendingPath).href
+      const link = Array.from(sidebar.value.querySelectorAll<HTMLAnchorElement>('a.nav-item'))
+        .find((item) => item.getAttribute('href') === href)
+      if (link) {
+        activeLink.value = link
+        return
+      }
+    }
     activeLink.value = sidebar.value?.querySelector<HTMLElement>(
       '.nav-item.in-section, .nav-item.router-link-active',
     ) ?? null
   }
   onMounted(selectLink)
-  watch([() => route.path, () => appStore.sidebarCollapsed], selectLink, { flush: 'post' })
+  watch([() => props.pendingPath, () => route.path, () => appStore.sidebarCollapsed], selectLink, { flush: 'post' })
   useNavIndicator(sidebar, {
     vertical: true,
     target: () => activeLink.value,
@@ -266,9 +275,17 @@ const footerEntries: NavEntry[] = [
   z-index: -1;
   width: var(--nav-indicator-w, 0px);
   height: var(--nav-indicator-h, 0px);
-  transform: translate(var(--nav-indicator-x, 0px), var(--nav-indicator-y, 0px));
+  transform:
+    translate(var(--nav-indicator-x, 0px), var(--nav-indicator-y, 0px))
+    scale(calc(1 + var(--rail-stretch, 0) * 0.025), calc(1 + var(--rail-stretch, 0) * 0.1));
   opacity: var(--nav-indicator-ready, 0);
   pointer-events: none;
+}
+
+@media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+  .rail-indicator {
+    --rail-stretch: var(--nav-indicator-stretch, 0);
+  }
 }
 
 .brand {

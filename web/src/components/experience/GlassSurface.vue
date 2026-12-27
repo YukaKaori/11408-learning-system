@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, useId } from 'vue'
 import type { MaterialPreset } from './materials'
-import { createDisplacementMapCache, createSettledMeasure } from './displacementMap'
+import { createDisplacementMapCache, createSettledMeasure, POINTER_MAP } from './displacementMap'
 
 /**
  * Liquid-glass surface ported from React Bits' <GlassSurface />.
@@ -127,7 +127,9 @@ const props = withDefaults(
      * never touched). Off by default; reduced motion freezes it globally.
      */
     surfaceFlow?: boolean
-    /** Keep the full pane frosted and move only a small masked refraction. */
+    /** Clear navigation glass retains image detail and bends only at its rim. */
+    clear?: boolean
+    /** Add a small, masked moving sample under the local highlight. */
     localRefraction?: boolean
   }>(),
   {
@@ -149,6 +151,7 @@ const props = withDefaults(
     yChannel: 'G',
     mixBlendMode: 'difference',
     surfaceFlow: false,
+    clear: false,
     localRefraction: false,
   },
 )
@@ -175,6 +178,7 @@ const buildMap = createDisplacementMapCache()
 
 const displacementMap = computed(() =>
   buildMap({
+    roundedEdge: props.clear,
     width: measured.value.width,
     height: measured.value.height,
     borderRadius: radiusPx.value,
@@ -235,7 +239,7 @@ defineExpose({ element: containerRef })
   <div
     ref="containerRef"
     class="glass-surface"
-    :class="{ 'glass-surface--local': localRefraction }"
+    :class="{ 'glass-surface--clear': clear, 'glass-surface--local': localRefraction }"
     :data-material="material"
     :style="containerStyle"
   >
@@ -249,8 +253,10 @@ defineExpose({ element: containerRef })
           width="100%"
           height="100%"
         >
+          <!-- Clear navigation reuses this filter for the moving highlight.
+               It takes a single sample with no colour split or softening. -->
           <feImage
-            :href="displacementMap"
+            :href="localRefraction ? POINTER_MAP : displacementMap"
             x="0"
             y="0"
             width="100%"
@@ -262,60 +268,62 @@ defineExpose({ element: containerRef })
           <feDisplacementMap
             in="SourceGraphic"
             in2="map"
-            :scale="distortionScale + redOffset"
+            :scale="localRefraction ? -6 : distortionScale + redOffset"
             :xChannelSelector="xChannel"
             :yChannelSelector="yChannel"
-            result="dispRed"
+            result="firstPass"
           />
-          <feColorMatrix
-            in="dispRed"
-            type="matrix"
-            values="1 0 0 0 0
-                    0 0 0 0 0
-                    0 0 0 0 0
-                    0 0 0 1 0"
-            result="red"
-          />
+          <template v-if="!localRefraction">
+            <feColorMatrix
+              in="firstPass"
+              type="matrix"
+              values="1 0 0 0 0
+                      0 0 0 0 0
+                      0 0 0 0 0
+                      0 0 0 1 0"
+              result="red"
+            />
 
-          <feDisplacementMap
-            in="SourceGraphic"
-            in2="map"
-            :scale="distortionScale + greenOffset"
-            :xChannelSelector="xChannel"
-            :yChannelSelector="yChannel"
-            result="dispGreen"
-          />
-          <feColorMatrix
-            in="dispGreen"
-            type="matrix"
-            values="0 0 0 0 0
-                    0 1 0 0 0
-                    0 0 0 0 0
-                    0 0 0 1 0"
-            result="green"
-          />
+            <feDisplacementMap
+              in="SourceGraphic"
+              in2="map"
+              :scale="distortionScale + greenOffset"
+              :xChannelSelector="xChannel"
+              :yChannelSelector="yChannel"
+              result="dispGreen"
+            />
+            <feColorMatrix
+              in="dispGreen"
+              type="matrix"
+              values="0 0 0 0 0
+                      0 1 0 0 0
+                      0 0 0 0 0
+                      0 0 0 1 0"
+              result="green"
+            />
 
-          <feDisplacementMap
-            in="SourceGraphic"
-            in2="map"
-            :scale="distortionScale + blueOffset"
-            :xChannelSelector="xChannel"
-            :yChannelSelector="yChannel"
-            result="dispBlue"
-          />
-          <feColorMatrix
-            in="dispBlue"
-            type="matrix"
-            values="0 0 0 0 0
-                    0 0 0 0 0
-                    0 0 1 0 0
-                    0 0 0 1 0"
-            result="blue"
-          />
+            <feDisplacementMap
+              in="SourceGraphic"
+              in2="map"
+              :scale="distortionScale + blueOffset"
+              :xChannelSelector="xChannel"
+              :yChannelSelector="yChannel"
+              result="dispBlue"
+            />
+            <feColorMatrix
+              in="dispBlue"
+              type="matrix"
+              values="0 0 0 0 0
+                      0 0 0 0 0
+                      0 0 1 0 0
+                      0 0 0 1 0"
+              result="blue"
+            />
 
-          <feBlend in="red" in2="green" mode="screen" result="rg" />
-          <feBlend in="rg" in2="blue" mode="screen" result="output" />
-          <feGaussianBlur in="output" :stdDeviation="displace" />
+            <feBlend in="red" in2="green" mode="screen" result="rg" />
+            <feBlend in="rg" in2="blue" mode="screen" result="output" />
+            <feGaussianBlur in="output" :stdDeviation="displace" />
+          </template>
         </filter>
 
         <!-- One pass at the middle channel's scale: the bend without the split. -->
@@ -344,13 +352,13 @@ defineExpose({ element: containerRef })
             :yChannelSelector="yChannel"
             result="output"
           />
-          <feGaussianBlur in="output" :stdDeviation="displace" />
+          <feGaussianBlur v-if="displace > 0" in="output" :stdDeviation="displace" />
         </filter>
       </defs>
     </svg>
 
     <template v-if="localRefraction">
-      <div class="glass-surface__frost" aria-hidden="true"></div>
+      <div class="glass-surface__refraction" aria-hidden="true"></div>
       <div class="glass-surface__lens" aria-hidden="true"></div>
     </template>
     <div class="glass-surface__light" aria-hidden="true"></div>
@@ -484,9 +492,15 @@ html[data-glass-tier='refract'] .glass-surface[data-material='floating'] {
   backdrop-filter: var(--filter-id-mono) saturate(var(--glass-saturation, 1));
 }
 
-/* Keep both samples in the same backdrop. Filtering the parent would isolate
-   the lens from the scene. Other tiers retain their static diffuse/dense pane. */
-.glass-surface__frost,
+/* Clear navigation keeps sharp detail even without SVG support. High-contrast
+   and reduced-transparency modes keep the opaque, unfiltered dense tier. */
+html:not([data-glass-tier='dense']) .glass-surface.glass-surface--clear[data-material] {
+  backdrop-filter: none;
+}
+
+/* Keep the full pane and moving sample on sibling layers so both see the
+   wallpaper. The selection lens only needs the stationary sample. */
+.glass-surface__refraction,
 .glass-surface__lens {
   display: none;
   pointer-events: none;
@@ -495,13 +509,13 @@ html[data-glass-tier='refract'] .glass-surface[data-material='floating'] {
   border-radius: inherit;
 }
 
-html[data-glass-tier='refract'] .glass-surface.glass-surface--local[data-material] {
-  backdrop-filter: none;
+html[data-glass-tier='refract'] .glass-surface.glass-surface--clear:not(.glass-surface--local)[data-material],
+html[data-glass-tier='refract'] .glass-surface__refraction {
+  backdrop-filter: var(--filter-id-mono) saturate(var(--glass-saturation, 1));
 }
 
-html[data-glass-tier='refract'] .glass-surface__frost {
+html[data-glass-tier='refract'] .glass-surface__refraction {
   display: block;
-  backdrop-filter: blur(8px) saturate(var(--glass-saturation, 1));
 }
 
 @media (hover: hover) and (pointer: fine) and (min-width: 641px) and (prefers-reduced-motion: no-preference) {
@@ -510,8 +524,7 @@ html[data-glass-tier='refract'] .glass-surface__frost {
     transform: translate(calc(var(--dock-light-x) - 50%), calc(var(--dock-light-y) - 50%));
   }
 
-  /* Sample the already diffused scene through the existing single-channel
-     map. The soft mask fades the bend to zero well before the patch edge. */
+  /* Fade the extra bend away before the edge of the moving sample. */
   .glass-surface__lens::before {
     content: '';
     position: absolute;
@@ -520,7 +533,7 @@ html[data-glass-tier='refract'] .glass-surface__frost {
     width: 208px;
     height: 112px;
     transform: translate(-50%, -50%);
-    backdrop-filter: var(--filter-id-mono);
+    backdrop-filter: var(--filter-id);
     mask-image: radial-gradient(ellipse closest-side, black 12%, transparent 100%);
     opacity: calc(0.72 * var(--dock-light-strength, 0));
   }
@@ -844,7 +857,7 @@ html[data-glass-tier='dense'] .study-glass::after {
   display: none;
 }
 
-/* The Arc scene and study navigation share one frost, rim and shadow. */
+/* The sign-in card keeps its own frost. Navigation transmits the scene. */
 html:not([data-glass-tier='dense']) .arc-navigation .glass-surface,
 html:not([data-glass-tier='dense']) .login-stage .glass-surface {
   --arc-reflection: light-dark(white, var(--landing-ink));
@@ -871,6 +884,26 @@ html:not([data-glass-tier='dense']) .login-stage .glass-surface::before {
     radial-gradient(105% 42% at 6% -5%, rgb(255 255 255 / 24%), transparent 70%),
     radial-gradient(76% 36% at 95% 116%, rgb(255 255 255 / 22%), transparent);
   box-shadow: inset 0 0 12px -5px var(--arc-rim);
+}
+
+/* A narrow reflection catches the outside edge without whitening the face. */
+html:not([data-glass-tier='dense']) .glass-surface.glass-surface--clear[data-material]::before {
+  background:
+    radial-gradient(85% 15px at 18% 0, rgb(255 255 255 / 26%), transparent),
+    radial-gradient(65% 12px at 86% 100%, rgb(255 255 255 / 18%), transparent);
+  box-shadow:
+    inset 0 1px 2px var(--arc-rim),
+    inset 0 -2px 3px color-mix(in srgb, var(--landing-ink) 14%, transparent);
+  opacity: 0.8;
+}
+
+/* The moving lens already sees the bar's reflections. Catch light only
+   at the two lips so the middle stays clear, even while it scales up. */
+html:not([data-glass-tier='dense']) .glass-surface.glass-surface--clear.dock-lens::before {
+  background:
+    radial-gradient(46% 3px at 26% 0, rgb(255 255 255 / 64%), transparent),
+    radial-gradient(38% 2px at 76% 100%, rgb(255 255 255 / 42%), transparent);
+  box-shadow: none;
 }
 
 html:not([data-glass-tier='dense']) .arc-navigation .glass-surface::after,

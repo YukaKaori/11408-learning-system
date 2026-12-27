@@ -17,10 +17,10 @@ import { onBeforeUnmount, onMounted, ref, watch, type Ref } from 'vue'
  *   measure   only when geometry can have changed — mount, the marked item
  *             changing, container resize, window resize, a layout key (locale,
  *             item set) changing, fonts settling. Never per frame.
- *   place     direct: first paint, layout changes, reduced motion. The
- *             indicator is correct or invisible — never wrong and then corrected.
- *   travel    one damped exponential approach of x and w toward the goal,
- *             self-settling; heavier than app defaults; no overshoot.
+ *   place     direct on first paint, at rest and under reduced motion.
+ *             Measurements during travel update the destination in place.
+ *   travel    time-based critical damping. A second selection redirects
+ *             the moving indicator without restarting the clock.
  *
  * Indicator physics is not material physics: the bar never moves or morphs;
  * only its light does, which is why width may interpolate here.
@@ -52,23 +52,20 @@ export function relativeGeometry(container: DOMRect, item: DOMRect): IndicatorGe
   }
 }
 
-/** Per-frame exponential approach factor — heavier than the app's easing. */
-export const INDICATOR_EASE = 0.16
-/**
- * Approach factor while a pointer steers the indicator (A1): the lens keeps up
- * with the hand instead of trailing it. Still an exponential approach — no
- * overshoot, self-settling.
- */
-export const INDICATOR_STEER_EASE = 0.38
+/** Rates per second. A click covers 90% in ~205ms. A drag lags ~32ms. */
+const TRAVEL_RATE = 19
+export const STEER_RATE = 62
+// On a reversal a guide this far ahead coasts at most 28/e ≈ 10px.
+const MAX_TURN_LEAD = 28
 /** Below this distance (px) the light snaps to its goal and the loop stops. */
-export const INDICATOR_SETTLE = 0.4
+export const INDICATOR_SETTLE = 0.15
 
 export interface IndicatorMotionOptions {
   /** Ease along the rail when the active row changes. Docks keep a fixed baseline. */
   vertical?: boolean
-  requestFrame?: (cb: () => void) => number
+  requestFrame?: (cb: FrameRequestCallback) => number
   cancelFrame?: (handle: number) => void
-  ease?: number
+  now?: () => number
   /** Called with true when a travel starts, false when it settles or stops. */
   onActiveChange?: (active: boolean) => void
 }
@@ -78,18 +75,22 @@ export interface IndicatorMotionOptions {
  * plus y for vertical rails. Height is always taken from the marked item.
  */
 export function createIndicatorMotion(
-  write: (geometry: IndicatorGeometry) => void,
+  write: (geometry: IndicatorGeometry, stretch: number) => void,
   options: IndicatorMotionOptions = {},
 ) {
   const requestFrame = options.requestFrame ?? ((cb) => requestAnimationFrame(cb))
   const cancelFrame = options.cancelFrame ?? ((handle) => cancelAnimationFrame(handle))
-  const baseEase = options.ease ?? INDICATOR_EASE
+  const now = options.now ?? (() => performance.now())
   const onActiveChange = options.onActiveChange ?? (() => {})
+  const axes = options.vertical ? (['x', 'w', 'y'] as const) : (['x', 'w'] as const)
 
   let current: IndicatorGeometry | null = null
+  let guide: IndicatorGeometry | null = null
   let goal: IndicatorGeometry | null = null
   let frame = 0
-  let ease = baseEase
+  let lastTime = 0
+  let starting = false
+  let rate = TRAVEL_RATE
 
   /** The loop ended on its own (settled, or nothing to travel toward). */
   function rest() {
@@ -103,27 +104,46 @@ export function createIndicatorMotion(
     rest()
   }
 
-  function tick() {
-    if (!current || !goal) {
+  function tick(time: number) {
+    if (!current || !guide || !goal) {
       rest()
       return
     }
-    current.x += (goal.x - current.x) * ease
-    current.w += (goal.w - current.w) * ease
-    current.y = options.vertical ? current.y + (goal.y - current.y) * ease : goal.y
+    // Integrate two coupled first-order responses exactly. The guide leads
+    // the glass, so it starts from rest and brakes smoothly on reversal.
+    // Neither can leave the span of the cells, even on a dropped frame.
+    // A lazy route can block the main thread before the first paint. Don't
+    // spend that entire delay in the first visible step, or it looks like a cut.
+    const frameLimit = rate === STEER_RATE ? 48 : starting ? 20 : 34
+    const dt = Math.min(frameLimit, Math.max(0, time - lastTime)) / 1000
+    starting = false
+    lastTime = time
+    const step = rate * dt
+    const decay = Math.exp(-step)
+    let settled = true
+    for (const axis of axes) {
+      const offset = current[axis] - goal[axis]
+      const lead = guide[axis] - goal[axis]
+      current[axis] = goal[axis] + (offset + step * lead) * decay
+      guide[axis] = goal[axis] + lead * decay
+      if (
+        Math.abs(current[axis] - goal[axis]) >= INDICATOR_SETTLE ||
+        Math.abs(guide[axis] - goal[axis]) >= INDICATOR_SETTLE
+      ) settled = false
+    }
+    if (!options.vertical) current.y = goal.y
     current.h = goal.h
-    const settled = Math.abs(goal.x - current.x) < INDICATOR_SETTLE &&
-      Math.abs(goal.y - current.y) < INDICATOR_SETTLE &&
-      Math.abs(goal.w - current.w) < INDICATOR_SETTLE
     if (settled) {
-      current.x = goal.x
-      current.y = goal.y
-      current.w = goal.w
-      write(current)
+      current = { ...goal }
+      guide = { ...goal }
+      write(current, 0)
       rest()
       return
     }
-    write(current)
+    // The stretch follows speed, not a second animation clock.
+    const axis = options.vertical ? 'y' : 'x'
+    const speed = Math.abs(guide[axis] - current[axis]) * rate
+    write(current, 1 - Math.exp(-speed / (options.vertical ? 450 : 1000)))
     frame = requestFrame(tick)
   }
 
@@ -132,21 +152,39 @@ export function createIndicatorMotion(
     place(geometry: IndicatorGeometry) {
       halt()
       current = { ...geometry }
+      guide = { ...geometry }
       goal = { ...geometry }
-      write(current)
+      write(current, 0)
     },
     /**
-     * Ease toward a new goal; the first goal ever is a direct placement. The
-     * approach factor is per travel: a steer (A1) passes the faster one.
+     * Ease toward a new goal. The first goal ever is a direct placement.
+     * Only an actual drag uses the faster response.
      */
-    travel(geometry: IndicatorGeometry, approach: number = baseEase) {
-      ease = approach
+    travel(geometry: IndicatorGeometry, response = TRAVEL_RATE) {
+      rate = response
+      // Brake on a true direction change. Keep low-speed momentum intact,
+      // but don't slide a whole extra row after a fast second click.
+      if (frame !== 0 && current && guide && goal) {
+        for (const axis of axes) {
+          if (goal[axis] === geometry[axis]) continue
+          const lead = guide[axis] - current[axis]
+          if (lead * (geometry[axis] - current[axis]) < 0 && Math.abs(lead) > MAX_TURN_LEAD) {
+            guide[axis] = current[axis] + Math.sign(lead) * MAX_TURN_LEAD
+          }
+        }
+      }
       goal = { ...geometry }
       if (!current) {
         this.place(geometry)
         return
       }
       if (frame === 0) {
+        if (
+          current.x === goal.x && current.y === goal.y &&
+          current.w === goal.w && current.h === goal.h
+        ) return
+        starting = true
+        lastTime = now()
         frame = requestFrame(tick)
         onActiveChange(true)
       }
@@ -190,13 +228,14 @@ export function useNavIndicator(container: Ref<HTMLElement | null>, options: Nav
   let resizeObserver: ResizeObserver | null = null
   let scheduled = 0
 
-  function write(geometry: IndicatorGeometry) {
+  function write(geometry: IndicatorGeometry, stretch: number) {
     const el = container.value
     if (!el) return
     el.style.setProperty('--nav-indicator-x', PX(geometry.x))
     el.style.setProperty('--nav-indicator-y', PX(geometry.y))
     el.style.setProperty('--nav-indicator-w', PX(geometry.w))
     el.style.setProperty('--nav-indicator-h', PX(geometry.h))
+    el.style.setProperty('--nav-indicator-stretch', stretch.toFixed(4))
   }
 
   const motion = createIndicatorMotion(write, {
@@ -218,6 +257,7 @@ export function useNavIndicator(container: Ref<HTMLElement | null>, options: Nav
   }
 
   function hide() {
+    motion.stop()
     ready.value = false
     container.value?.style.setProperty('--nav-indicator-ready', '0')
   }
@@ -229,14 +269,15 @@ export function useNavIndicator(container: Ref<HTMLElement | null>, options: Nav
     }
   }
 
-  /** Direct placement from fresh geometry (layout changed, not the selection). */
+  /** Re-measuring during a switch must not teleport the capsule to its goal. */
   function place() {
     const geometry = measure()
     if (!geometry) {
       hide()
       return
     }
-    motion.place(geometry)
+    if (!motion.settled && !reducedMotion?.matches) motion.travel(geometry)
+    else motion.place(geometry)
     show()
   }
 
@@ -259,13 +300,13 @@ export function useNavIndicator(container: Ref<HTMLElement | null>, options: Nav
    * move, so no layout is read per frame. The user's own hand is the clock,
    * so reduced motion places directly instead of easing.
    */
-  function steer(geometry: IndicatorGeometry | null) {
+  function steer(geometry: IndicatorGeometry | null, dragging = false) {
     if (!geometry) {
       travel()
       return
     }
     if (!ready.value || reducedMotion?.matches) motion.place(geometry)
-    else motion.travel(geometry, INDICATOR_STEER_EASE)
+    else motion.travel(geometry, dragging ? STEER_RATE : TRAVEL_RATE)
     show()
   }
 
@@ -280,6 +321,7 @@ export function useNavIndicator(container: Ref<HTMLElement | null>, options: Nav
 
   onMounted(() => {
     reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    reducedMotion.addEventListener('change', place)
     // Before the first paint: the indicator is correct or invisible.
     place()
     if (container.value) {
@@ -295,6 +337,7 @@ export function useNavIndicator(container: Ref<HTMLElement | null>, options: Nav
   if (options.layoutKey) watch(options.layoutKey, schedulePlace, { flush: 'post' })
 
   onBeforeUnmount(() => {
+    reducedMotion?.removeEventListener('change', place)
     motion.stop()
     if (scheduled !== 0) cancelAnimationFrame(scheduled)
     scheduled = 0

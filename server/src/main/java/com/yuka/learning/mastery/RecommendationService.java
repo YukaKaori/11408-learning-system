@@ -84,7 +84,10 @@ public class RecommendationService {
 
     /** The ranking itself, over a snapshot the caller already holds. */
     public List<Focus> rank(MasterySnapshot snapshot, ExamPhase phase, String scope, int limit) {
-        LocalDateTime now = LocalDateTime.now();
+        return rankAt(snapshot, phase, scope, limit, LocalDateTime.now());
+    }
+
+    List<Focus> rankAt(MasterySnapshot snapshot, ExamPhase phase, String scope, int limit, LocalDateTime now) {
         List<Focus> candidates = new ArrayList<>();
         for (KnowledgeNode point : syllabus.points()) {
             if (scope != null && !Syllabus.within(point.code(), scope)) {
@@ -118,9 +121,13 @@ public class RecommendationService {
      * 考点" — stay pure.)
      */
     public List<Focus> rankAcrossPapers(MasterySnapshot snapshot, ExamPhase phase, int limit) {
+        return rankAcrossPapersAt(snapshot, phase, limit, LocalDateTime.now());
+    }
+
+    List<Focus> rankAcrossPapersAt(MasterySnapshot snapshot, ExamPhase phase, int limit, LocalDateTime now) {
         List<Focus> diversified = new ArrayList<>();
         Set<ExamSubject> papers = EnumSet.noneOf(ExamSubject.class);
-        for (Focus focus : rank(snapshot, phase, null, Integer.MAX_VALUE)) {
+        for (Focus focus : rankAt(snapshot, phase, null, Integer.MAX_VALUE, now)) {
             if (diversified.size() >= limit) {
                 break;
             }

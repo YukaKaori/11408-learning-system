@@ -66,8 +66,8 @@ Base scale `--radius-sm/md/lg/xl/full`, plus semantic aliases components actuall
 consume: `--radius-button`, `--radius-input`, `--radius-card`, `--radius-dialog`,
 `--radius-panel`. Change the alias, not the component, to retune a surface's
 roundedness. (`--radius-glass` was defined here in Phase 3 and consumed by nobody
-for eight phases; Phase 17.2 deleted it. Concentric radii for the material are a
-later refinement — see `docs/liquid-material-system.md` § Roadmap.)
+for eight phases; Phase 17.2 deleted it. See the [material system](liquid-material-system.md)
+for the conventions used on glass surfaces.)
 
 ### Shadow
 

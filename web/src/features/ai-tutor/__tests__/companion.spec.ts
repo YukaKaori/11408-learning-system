@@ -38,10 +38,23 @@ function respond(...chunks: string[]) {
 
 afterEach(() => {
   vi.useRealTimers()
+  vi.unstubAllGlobals()
   vi.resetAllMocks()
 })
 
 describe('Xiaotuan quick chat', () => {
+  it('can start a turn on LAN browsers without randomUUID', async () => {
+    vi.stubGlobal('crypto', { getRandomValues: crypto.getRandomValues.bind(crypto) })
+    const { chat } = scope()
+    respond('event: token\ndata: Hello\n\nevent: done\ndata: stop\n\n')
+    chat.draft.value = 'PV'
+    await chat.send()
+    expect(chat.messages.value[0]?.requestId).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/,
+    )
+    expect(chat.status.value).toBe('complete')
+  })
+
   it('sends only after submit, ignores double clicks and reuses the same conversation', async () => {
     const { chat } = scope()
     expect(chat.status.value).toBe('idle')
@@ -60,12 +73,30 @@ describe('Xiaotuan quick chat', () => {
     expect(createConversation).toHaveBeenCalledTimes(1)
     expect(openSseStream).toHaveBeenLastCalledWith(
       '/v1/ai/conversations/thread1/messages',
-      { content: 'Next', nodeCode: undefined },
+      { content: 'Next', nodeCode: undefined, requestId: expect.any(String), attempt: 1 },
       expect.any(AbortSignal),
     )
     chat.reset()
     expect(chat.conversationId.value).toBe('')
     expect(chat.messages.value).toHaveLength(0)
+  })
+
+  it('retries the same turn once, preserves the draft and replaces a partial answer', async () => {
+    const { chat } = scope()
+    respond('event: token\ndata: partial\n\n')
+    chat.draft.value = 'PV'
+    await chat.send()
+    const id = chat.messages.value[0]!.requestId
+    expect(id).toBeTruthy()
+    chat.draft.value = 'next question'
+    respond('event: token\ndata: full reply\n\nevent: done\ndata: stop\n\n')
+    await Promise.all([chat.retry(), chat.retry()])
+    await chat.retry()
+    expect(chat.messages.value.map(m => m.content)).toEqual(['PV', 'full reply'])
+    expect(chat.draft.value).toBe('next question')
+    expect(createConversation).toHaveBeenCalledTimes(1)
+    expect(openSseStream).toHaveBeenCalledTimes(2)
+    expect(vi.mocked(openSseStream).mock.calls[1]?.[1]).toMatchObject({ requestId: id, attempt: 2 })
   })
 
   it.each([

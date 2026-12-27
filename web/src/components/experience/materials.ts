@@ -23,19 +23,35 @@ export const MATERIAL_PRESETS = ['chrome', 'hero', 'floating'] as const
 
 export type MaterialPreset = (typeof MATERIAL_PRESETS)[number]
 
-/** Shared by the login dock, compact navigation and desktop rail.
- * Refraction is confined to the pointer light, below the label layer. */
+/** Clear chrome. The map softens the transition at the rim. Only
+ * `displace` softens the visible image, in fractions of a pixel. */
 export const NAVIGATION_OPTICS = {
+  clear: true,
   localRefraction: true,
-  borderWidth: 0.06,
-  blur: 5,
-  opacity: 0.3,
-  displace: 0.7,
-  backgroundOpacity: 0.26,
-  saturation: 1.12,
-  distortionScale: -18,
+  borderWidth: 0.09,
+  blur: 6,
+  opacity: 0.97,
+  displace: 0.4,
+  backgroundOpacity: 0.05,
+  saturation: 1.2,
+  distortionScale: -32,
+  yChannel: 'B',
   greenOffset: 0,
   blueOffset: 0,
+} as const
+
+/** The movable lens sits over an already refracted scene. A fully neutral
+ * map core keeps the scene aligned. Only the narrow rim bends it again. */
+export const NAVIGATION_LENS = {
+  ...NAVIGATION_OPTICS,
+  localRefraction: false,
+  borderWidth: 0.1,
+  blur: 2.5,
+  opacity: 1,
+  displace: 0,
+  backgroundOpacity: 0,
+  saturation: 1,
+  distortionScale: -14,
 } as const
 
 /**

@@ -1,5 +1,9 @@
 # Liquid Material — Global Reassessment (Phase A) and Skill Consolidation (Phase B0)
 
+> Historical audit. The phase numbers, approval notes and file references below
+> describe the original review. See [the development plan](roadmap.md#a4) for
+> the current visual scope and [the index](README.md) for older revisions.
+
 **Status:** Phase A audit **complete**, Phase B0 skill consolidation **landed** (2026-09-16),
 **Phase B1 material correctness** and **Phase B2 navigation physics** committed (`e20595d`,
 `5fb8b32`), **Phase B3 Login recomposition** committed (`049ec3b`), **Phase B4 backdrop

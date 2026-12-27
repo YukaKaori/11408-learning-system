@@ -11,6 +11,9 @@ import XiaotuanAvatar from './XiaotuanAvatar.vue'
 import { xiaotuanColors } from './xiaotuan'
 import { useCompanionChat } from './useCompanionChat'
 import { useCompanionPosition } from './useCompanionPosition'
+import ChatServiceStatus from './ChatServiceStatus.vue'
+import ChatReplyIssue from './ChatReplyIssue.vue'
+import { canRetry } from './chatTurn'
 
 const RichText = defineAsyncComponent(() => import('@/components/RichText.vue'))
 const { t } = useI18n()
@@ -24,7 +27,7 @@ const log = ref<HTMLElement | null>(null)
 const expanded = ref(false)
 const colorError = ref(false)
 const position = useCompanionPosition()
-const { draft, conversationId, messages, busy, status, send, reset, stop } = useCompanionChat()
+const { draft, conversationId, messages, busy, status, send, retry, reset, stop } = useCompanionChat()
 const state = computed(() => (status.value === 'idle' && focus.running ? 'focused' : status.value))
 const badges = {
   idle: 'sparkles',
@@ -202,6 +205,7 @@ function onWindowKey(event: KeyboardEvent) {
           </button>
         </header>
 
+        <ChatServiceStatus :busy="busy" />
         <div v-if="!messages.length" class="welcome">
           <div class="portrait">
             <XiaotuanAvatar :size="104" />
@@ -228,16 +232,14 @@ function onWindowKey(event: KeyboardEvent) {
             <template v-else>
               <RichText v-if="message.content" :source="message.content" />
               <span v-if="message.streaming && !message.content">{{ t('aiTutor.streaming') }}</span>
-              <div v-if="message.issue" class="issue">
-                {{ t(message.issue) }}
-                <button
-                  v-if="!busy && !draft && i === messages.length - 1"
-                  type="button"
-                  @click="edit(messages[i - 1]?.content ?? '')"
-                >
-                  {{ t('companion.edit') }}
-                </button>
-              </div>
+              <ChatReplyIssue
+                v-if="message.issue"
+                :message="message"
+                :retryable="!busy && i === messages.length - 1 && canRetry(messages)"
+                :editable="!busy && !draft && i === messages.length - 1"
+                @retry="retry"
+                @edit="edit(messages[i - 1]?.content ?? '')"
+              />
             </template>
           </div>
         </div>
@@ -498,11 +500,6 @@ header {
 .issue {
   color: var(--color-text-secondary);
   font-size: var(--text-sm);
-}
-.issue button {
-  color: var(--color-primary);
-  display: block;
-  text-decoration: underline;
 }
 form {
   align-items: flex-end;

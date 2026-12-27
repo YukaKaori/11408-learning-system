@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -41,10 +42,26 @@ public class MasteryService {
 
     public MasterySnapshot snapshot(Long userId) {
         LocalDateTime now = LocalDateTime.now();
+        return build(userId, now, attemptMapper.findPointAttemptsSince(userId, now.minusDays(EVIDENCE_WINDOW_DAYS)));
+    }
+
+    // Replay against a frozen bank and mistake set. This limits attempt time only,
+    // it cannot reconstruct historical tags or mistakes from a live database.
+    MasterySnapshot snapshotAt(Long userId, LocalDateTime now) {
+        // Only replay has a strict cut-off. DATETIME may round a just-recorded live answer up.
+        var rows = attemptMapper.findPointAttemptsSince(userId, now.minusDays(EVIDENCE_WINDOW_DAYS)).stream()
+                .filter(row -> !row.getAttemptedAt().isAfter(now))
+                .sorted(Comparator.comparing(PointAttemptRow::getAttemptedAt)
+                        .thenComparing(PointAttemptRow::getAttemptId).thenComparing(PointAttemptRow::getNodeCode))
+                .toList();
+        return build(userId, now, rows);
+    }
+
+    private MasterySnapshot build(Long userId, LocalDateTime now, List<PointAttemptRow> rows) {
         Map<String, MasteryModel.Evidence> evidence = new HashMap<>();
         Map<Long, List<String>> answerTags = new HashMap<>();
         Map<Long, Boolean> answerCorrect = new HashMap<>();
-        for (PointAttemptRow row : attemptMapper.findPointAttemptsSince(userId, now.minusDays(EVIDENCE_WINDOW_DAYS))) {
+        for (PointAttemptRow row : rows) {
             // A code retired from the syllabus keeps its history rows but no longer counts.
             if (syllabus.contains(row.getNodeCode()) && syllabus.require(row.getNodeCode()).isPoint()) {
                 AttemptResult result = AttemptResult.of(row.getResult());

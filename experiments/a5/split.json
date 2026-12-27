@@ -1,0 +1,91 @@
+{
+  "version": "a5-v1",
+  "baseCommit": "0fb381625950d3cfef1fbe095c6b3118e09fa755",
+  "seed": 11408,
+  "zone": "Asia/Shanghai",
+  "asOf": "2026-12-10T09:00:00+08:00",
+  "examDate": "2026-12-26",
+  "point": "cs408.os.process.concepts",
+  "families": [
+    {
+      "id": "p1",
+      "use": "practice",
+      "keys": [
+        "cs408-os-001",
+        "cs408-os-c004"
+      ],
+      "reason": "同一三态转换模型，按触发事件判断离开运行态的去向，仅首题计独立样本"
+    },
+    {
+      "id": "p2",
+      "use": "practice",
+      "keys": [
+        "cs408-os-011",
+        "cs408-os-c005"
+      ],
+      "reason": "均以线程私有栈为答案，仅首题计独立样本"
+    },
+    {
+      "id": "p3",
+      "use": "practice",
+      "keys": [
+        "cs408-os-c021"
+      ],
+      "reason": "按进程区分控制块"
+    },
+    {
+      "id": "p4",
+      "use": "practice",
+      "keys": [
+        "cs408-os-c022"
+      ],
+      "reason": "按处理器数量和等待条件计算状态人数"
+    },
+    {
+      "id": "d1",
+      "use": "development",
+      "keys": [
+        "eval-dev-01"
+      ],
+      "reason": "开发验证专用，禁止日常曝光与最终计分"
+    },
+    {
+      "id": "d2",
+      "use": "development",
+      "keys": [
+        "eval-dev-02"
+      ],
+      "reason": "开发验证专用，禁止日常曝光与最终计分"
+    },
+    {
+      "id": "f1",
+      "use": "final",
+      "keys": [
+        "eval-final-01"
+      ],
+      "reason": "新编未发布，禁止练习、演示、开发与调参"
+    },
+    {
+      "id": "f2",
+      "use": "final",
+      "keys": [
+        "eval-final-02"
+      ],
+      "reason": "新编未发布，禁止练习、演示、开发与调参"
+    }
+  ],
+  "history": [
+    {
+      "account": "alpha",
+      "key": "cs408-os-001",
+      "hoursAgo": 144,
+      "response": "A"
+    },
+    {
+      "account": "alpha",
+      "key": "cs408-os-011",
+      "hoursAgo": 48,
+      "response": "B"
+    }
+  ]
+}

@@ -21,6 +21,18 @@ export interface AiMessageDto {
   content: string
   createdAt: number
   truncated: boolean
+  requestId: string | null
+  attempt: number | null
+  issueCode: number | null
+}
+
+export interface ChatStatusDto {
+  configured: boolean
+  lastSuccessAt: number | null
+}
+
+export function getChatStatus() {
+  return api.get<ChatStatusDto>('/v1/ai/conversations/status')
 }
 
 /** Mirror of ConversationDetailResponse.java. */
@@ -50,6 +62,8 @@ export function createConversation(payload: CreateConversationPayload = {}) {
 export interface SendMessagePayload {
   content: string
   nodeCode?: string
+  requestId: string
+  attempt: number
 }
 
 export function getConversation(id: string) {

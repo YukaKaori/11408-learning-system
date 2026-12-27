@@ -1,13 +1,13 @@
 # Development Guide
 
-The default engineering reference for every session in this repository. It records *how we work*; **what is binding** lives in `docs/architecture.md` (the constitution) — when the two overlap, the constitution wins. Keep this guide short: add a rule only when its absence has already cost time.
+Start each session with the [project development plan](roadmap.md). Check the [schedule](roadmap.md#schedule) for current work and dependencies and the [verification log](roadmap.md#verification) for the last result and resume point. This guide covers engineering workflow. The [architecture document](architecture.md) governs technical decisions.
 
 ## Project philosophy
 
 The 11408 Learning System — an exam-preparation product for the 11408 postgraduate entrance exam — built to **commercial SaaS quality** (Apple/Linear/Notion register — see `docs/architecture.md` § Product positioning). Two consequences:
 
 - **Honest data over fake polish.** Empty accounts get designed empty states and CTAs, never fabricated numbers. Metrics without a meaningful value render "—", not 0 (nullable `weekDeltaPercent` convention).
-- **Business completion before visual polish.** A phase's feature steps land fully before its theming/UX pass; never ship a half-wired view because the styling sprint arrived.
+- **Verify each release criterion.** Check learning data, Xiaotuan and visual interaction throughout development. Record evidence for each separately.
 
 ## Architecture principles
 
@@ -41,9 +41,9 @@ The 11408 Learning System — an exam-preparation product for the 11408 postgrad
 ## Commit & documentation workflow
 
 - Conventional Commits on `main` (this phase); **one logical step = one focused commit**; docs/handoff updates are separate `docs:` commits. Commit messages via `git commit -F <file>` (PowerShell mangles quotes in `-m`).
-- Work proceeds in **confirmed phases split into ordered steps** (current plan: 13 steps in the Phase 7 plan file). Implement only the current step; never start the next until the current one is verified and committed. Never stop mid-step with partial functionality.
-- Before ending a session, rewrite `docs/phase7-handoff.md` (or its successor) for the new boundary: session summary, status, exact resume point, verification performed, gotchas. The handoff is the authoritative resume document.
-- Architecture-shaping decisions go into the handoff when made and into `docs/architecture.md` at the phase's docs step.
+- Work in dependency order from [the single development plan](roadmap.md). When a prerequisite is blocked, record it and continue independent work.
+- Update that plan in place with the task status, verified build, evidence, unresolved issues and next step. Keep test artifacts separate and link them from the record. Historical handoffs stay unchanged.
+- Record architectural decisions in `docs/architecture.md` and reference them from the relevant task.
 
 ## Code review checklist (self-review before commit)
 
@@ -68,4 +68,4 @@ The 11408 Learning System — an exam-preparation product for the 11408 postgrad
 
 ## Decision-making
 
-When multiple approaches are viable: follow existing architecture → prefer the reusable solution → prefer long-term maintainability → prefer consistency over cleverness → avoid new dependencies and speculative abstractions. If a decision could influence future phases, record it (handoff now, architecture.md at the docs step). If documentation and assumptions conflict, the documentation wins; if two documents conflict, `docs/architecture.md` wins.
+Follow existing architecture and prefer a reusable, maintainable solution. Avoid speculative abstractions and unnecessary dependencies. Use [the development plan](roadmap.md) for scope and sequencing and [the architecture document](architecture.md) for technical constraints. Verify current behavior against the running product.

@@ -27,7 +27,7 @@ export interface DockItem {
 import { computed, onBeforeUnmount, ref } from 'vue'
 import AppIcon from '../AppIcon.vue'
 import GlassSurface from './GlassSurface.vue'
-import { NAVIGATION_OPTICS } from './materials'
+import { NAVIGATION_LENS, NAVIGATION_OPTICS } from './materials'
 import { useNavIndicator, type IndicatorGeometry } from '@/composables/useNavIndicator'
 import { useDockLight } from '@/composables/useDockLight'
 
@@ -43,6 +43,8 @@ const props = withDefaults(
     items: ReadonlyArray<DockItem>
     /** Key of the item that reads lit, or null while nothing here is current. */
     active: string | null
+    /** Pending destination for the animation only. */
+    preview?: string | null
     /** Accessible name of the bar itself. */
     label: string
     /** Tooltip on the marked item — "you are here" in words. */
@@ -88,7 +90,10 @@ useDockLight(frameRef)
 const layoutKey = computed(() => props.items.map((item) => `${item.key}:${item.label}`).join('|'))
 
 const indicator = useNavIndicator(frameRef, {
-  target: () => (props.active == null ? null : (itemEls.get(props.active) ?? null)),
+  target: () => {
+    const key = props.preview ?? props.active
+    return key == null ? null : itemEls.get(key) ?? null
+  },
   layoutKey: () => layoutKey.value,
 })
 
@@ -141,8 +146,9 @@ function nearestCell(g: Gesture, x: number): Cell {
 function steerTo(g: Gesture, clientX: number) {
   const x = trackX(g, clientX)
   const cell = nearestCell(g, x)
-  // A press snaps the lens to the pressed cell; a drag lets it follow the hand.
-  indicator.steer(g.dragging ? { ...cell.geometry, x: x - cell.geometry.w / 2 } : cell.geometry)
+  // Use the same response on press and click. Only a real drag tracks the hand.
+  if (g.dragging) indicator.steer({ ...cell.geometry, x: x - cell.geometry.w / 2 }, true)
+  else indicator.steer(cell.geometry)
 }
 
 function onPointerDown(event: PointerEvent) {
@@ -252,15 +258,7 @@ defineExpose({ focusItem })
         material="chrome"
         width="100%"
         height="100%"
-        :border-width="0.2"
-        :blur="8"
-        :opacity="0.93"
-        :displace="2.5"
-        :background-opacity="0.24"
-        :saturation="1.06"
-        :distortion-scale="-10"
-        :green-offset="0"
-        :blue-offset="0"
+        v-bind="NAVIGATION_LENS"
       />
     </div>
     <nav
@@ -435,7 +433,9 @@ defineExpose({ focusItem })
     0 0 3px var(--on-glass-halo-near),
     0 1px 10px var(--on-glass-halo);
   cursor: pointer;
-  transition: text-shadow var(--duration-base) var(--ease-out);
+  transition:
+    color 320ms var(--ease-out),
+    text-shadow var(--duration-base) var(--ease-out);
 }
 
 .dock-item:hover {
@@ -498,7 +498,7 @@ defineExpose({ focusItem })
  */
 .dock-frame.has-lens {
   --dock-cell: 56px;
-  --dock-lens-lift: 1.025;
+  --dock-lens-lift: 1.04;
   /* As wide as a label needs, never wider than its cell. */
   --dock-lens-w: min(156px, calc(var(--nav-indicator-w, 0px) - var(--space-2)));
 }
@@ -542,10 +542,18 @@ defineExpose({ focusItem })
   transform: translate(
     calc(var(--nav-indicator-x, 0px) + var(--nav-indicator-w, 0px) / 2 - 50%),
     -50%
-  );
+  ) scaleX(calc(1 + var(--lens-stretch, 0) * 0.08));
   opacity: var(--nav-indicator-ready, 0);
   pointer-events: none;
   transition: opacity var(--duration-base) var(--ease-out);
+}
+
+/* The stretch is centred on the moving cell and follows its velocity.
+   It changes only the painted shape, never the measured button bounds. */
+@media (prefers-reduced-motion: no-preference) and (min-width: 641px) and (hover: hover) and (pointer: fine) {
+  .dock-lens-track {
+    --lens-stretch: var(--nav-indicator-stretch, 0);
+  }
 }
 
 .dock-lens-track > .dock-lens {
@@ -555,17 +563,18 @@ defineExpose({ focusItem })
     inset 0 1px 0 color-mix(in srgb, white 32%, transparent),
     inset 0 -1px 0 var(--dock-shine),
     0 2px 6px var(--dock-shadow);
-  transition: transform 340ms var(--ease-out);
+  transition: transform 520ms var(--ease-out);
 }
 
 .dock-frame.is-lifted > .dock-lens-track > .dock-lens {
-  transform: scale(var(--dock-lens-lift));
-  transition-duration: 200ms;
+  transform: scale(var(--dock-lens-lift)) scaleY(1.065);
+  transition-duration: 280ms;
 }
 
 @media (prefers-reduced-motion: reduce), (max-width: 640px), (hover: none), (pointer: coarse) {
   .dock-frame.is-lifted > .dock-lens-track > .dock-lens {
     transform: none;
+    transition: none;
   }
 }
 

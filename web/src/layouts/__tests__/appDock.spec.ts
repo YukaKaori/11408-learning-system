@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { NAVIGATION_OPTICS } from '../../components/experience/materials'
+import { NAVIGATION_LENS, NAVIGATION_OPTICS } from '../../components/experience/materials'
 import en from '../../locales/en-US'
 import zh from '../../locales/zh-CN'
 
@@ -134,16 +134,39 @@ describe('the app dock', () => {
     expect(dock).not.toMatch(/\.dock-indicator \{[^}]*transition:[^}]*transform/)
   })
 
-  it('uses shared translucent glass with local refraction and no automatic light sweep', () => {
+  it('keeps the original clear navigation and lens transmission without a full-pane blur', () => {
     expect(dock).toContain('material="chrome"')
     expect(dock).toContain('v-bind="NAVIGATION_OPTICS"')
     expect(NAVIGATION_OPTICS.localRefraction).toBe(true)
     expect(dock).not.toContain('surface-flow')
-    const frost = NAVIGATION_OPTICS.backgroundOpacity
-    expect(frost).toBeGreaterThan(0)
-    expect(frost).toBeLessThan(0.5)
+    expect(dock).toContain('v-bind="NAVIGATION_LENS"')
+    expect(NAVIGATION_OPTICS.backgroundOpacity).toBe(0.05)
+    expect(NAVIGATION_LENS.backgroundOpacity).toBe(0)
+    for (const optics of [NAVIGATION_OPTICS, NAVIGATION_LENS]) {
+      expect(optics.clear).toBe(true)
+      expect(optics.yChannel).toBe('B')
+      expect(optics.displace).toBeLessThanOrEqual(0.5)
+    }
+    const pane = read('components/experience/GlassSurface.vue')
+    expect(pane).not.toContain('glass-surface__frost')
+    expect(pane).toMatch(/\.glass-surface--clear\[data-material\] \{\s*backdrop-filter: none;/)
+    expect(pane).toMatch(/\.glass-surface__refraction \{\s*backdrop-filter: var\(--filter-id-mono\) saturate/)
+    expect(pane).toMatch(/\.glass-surface__lens::before \{[^}]*backdrop-filter: var\(--filter-id\);/)
     expect(layout).not.toMatch(/\.app-dock(-anchor)?\s*\{[^}]*background/)
     expect(layout).not.toMatch(/backdrop-filter/)
+  })
+
+  it('leaves the moving selection clear over the already refracted navigation', () => {
+    expect(NAVIGATION_LENS).toMatchObject({
+      backgroundOpacity: 0,
+      opacity: 1,
+      saturation: 1,
+      displace: 0,
+    })
+    const skin = read('styles/glass.css')
+    expect(skin).toMatch(/\.dock-lens,[^{]*\.rail-indicator,[^{]*\.dock-indicator \{\s*background: transparent;/)
+    const surface = read('components/experience/GlassSurface.vue')
+    expect(surface).toMatch(/:id="monoFilterId"[\s\S]*?<feGaussianBlur v-if="displace > 0"/)
   })
 
   it('keeps the rail and both docks on the same optics and confines the moving pill to the rail', () => {
@@ -151,7 +174,7 @@ describe('the app dock', () => {
     const sidebar = read('layouts/AppSidebar.vue')
     expect(rail).toContain("kind === 'rail' ? NAVIGATION_OPTICS")
     expect(layout.match(/\barc-navigation\b/g)).toHaveLength(2)
-    expect(layout).toContain('<AppSidebar rail />')
+    expect(layout).toContain('<AppSidebar rail :pending-path="pending?.path" />')
     expect(sidebar).toContain('v-if="rail" class="rail-indicator" aria-hidden="true"')
     expect(sidebar).toMatch(/\.rail-indicator \{[^}]*pointer-events: none/)
     expect(sidebar).toMatch(/useNavIndicator\(sidebar, \{\s*vertical: true/)

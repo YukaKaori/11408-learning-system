@@ -302,6 +302,13 @@ public class PaperSessionService {
 
     // --- lists ---------------------------------------------------------------------------
 
+    /** Closed only by submission, expiry handling or abandonment. No mutation on AI requests. */
+    public boolean hasUnsubmittedPaper(Long userId) {
+        return sessionMapper.exists(new LambdaQueryWrapper<PaperSession>()
+                .eq(PaperSession::getUserId, userId)
+                .eq(PaperSession::getStatus, IN_PROGRESS));
+    }
+
     /** Papers in progress or awaiting scoring, newest first — what is left to finish. */
     @Transactional
     public List<PaperSessionSummaryResponse> open(Long userId, ZoneId zone) {

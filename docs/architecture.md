@@ -243,11 +243,10 @@ OAuth2/third-party login and MFA (additional issuance paths behind
 - `router/guards.ts` — `requiresAuth` / `guestOnly` meta flags enforced in
   `beforeEach`; `roles`/`permissions` meta reserved for the RBAC phase.
 
-## Roadmap
+## Platform history
 
-The canonical roadmap is [`docs/roadmap.md`](roadmap.md) (the 11408 roadmap,
-2026-09). The list below is the history of the platform the product was built
-on, kept for reference.
+The [project development plan](roadmap.md) defines current priorities and
+acceptance criteria. The following milestones describe earlier releases.
 
 1. **Phase 1 — Foundation** ✅: plumbing, standards, initial design tokens, zero business features.
 2. **Phase 2 — Identity** ✅: Spring Security 7 + JWT (access/refresh), user schema (V1 migration), frontend auth flow + route guards.
@@ -438,7 +437,7 @@ resource. M1 adds that outer loop without a second kind of anything.
 
 M1 made the paper the unit of evidence, but a paper could only be recorded
 after it was sat elsewhere. M2 makes a paper sat in the app an ordinary
-sitting. The reasoning is in [`m2-plan.md`](m2-plan.md); the authoring guide
+sitting. See the [M2 delivery record](m2-handoff.md). The authoring guide
 for content is [`content/README.md`](../content/README.md).
 
 - **The blueprint is the paper's structure.** Every printed section carries

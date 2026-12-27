@@ -1,182 +1,314 @@
-# Roadmap — 11408 Learning System
+# 11408 学习系统 · 项目开发与毕业设计计划报告
 
-See the [毕设路线图](graduation-roadmap.md) for Xiaotuan’s current integration
-and the proposed graduation project scope across these milestones.
+**更新于 2026-12-27　｜　阶段 A · A5 实验数据隔离待验收　｜　A1 真实问答仍待接通**
 
-**Canonical as of 2026-10-03; M2 updated 2026-10-16; carry-forward 2026-10-23, verified 2026-10-27 (M3 not started).** This replaces the general-purpose "AI Learning
-Platform" roadmap (Phases 15–28), archived at
-[`archive/roadmap-ai-learning-platform.md`](archive/roadmap-ai-learning-platform.md).
-Historical documents that cite "`docs/roadmap.md` § Phase N" refer to that
-archived file.
+本报告是仓库唯一的开发计划。后续在这里更新优先级、交付状态、验收证据和下一步。工程约束见[架构规范](architecture.md)，日常操作见[开发指南](DEVELOPMENT_GUIDE.md)。历史交接、审计和测试记录用于查证当时的行为。
 
-## North star
+[执行进度](#schedule) · [现状证据](#baseline) · [A 基础修复](#phase-a) · [B 学习闭环](#phase-b) · [C 任务与实验](#phase-c) · [D 答辩交付](#phase-d) · [验收记录](#verification)
 
-Every day a candidate spends in the product should leave them measurably
-closer to their target score — and the product should be able to show it,
-paper by paper, from their own evidence.
+## 1. 项目要解决的问题
 
-Three consequences shape the order below:
+考生答错一道题后，需要知道错在哪里、何时重练、换一道题还会不会，以及今天有限的时间该用在哪。系统用作答和复习记录给出建议，小团负责解释依据，考生可以打开原文、调整安排并验证结果。
 
-1. **The exam is sat as papers, not as points.** Point-level practice builds
-   knowledge; only full, timed papers build the exam skill and give an honest
-   score estimate.
-2. **Time is the scarce resource.** A candidate has a fixed number of hours
-   before a fixed date; a plan that does not say where they go is a wish list.
-3. **The loop is only as good as its content.** Practice, the mistake book,
-   mastery and recommendations all run on the question bank; a thin bank
-   makes every downstream number thin.
+**建议毕设题目**《基于知识掌握度评估与智能推荐的考研辅助学习系统设计与实现》。题目待定。政治、英语一、数学一、408 均保留完整备考流程，研究和答辩重点放在 408 操作系统。
 
-## M0 — The 11408 foundation ✅ (2026-09)
+**答辩主线**　选“进程与线程”答错 A → 选错因 → 小团引用本人笔记和解析 → 回到原文制卡 → 到期重练 A → 比较掌握度和今日推荐 → 调整并完成任务 → 用同考点新题 B 检验。另用“PV 操作和信号量”演示真实问答、无资料说明和故障恢复。演示新题与论文最终留出题分开。
 
-The general learning workspace became an exam-preparation system without
-rebuilding what already worked. The loop at the **考点 level**.
+**三项分别验收**　学习数据正确、助理有据可查、界面清晰且交互自然。任何一项仍有阻断问题，版本标为候选。液态玻璃本轮维持现状，保留对改动前观感的偏好，暂缓再次调参。技术检查通过与视觉定稿分别记录。
 
-- The 11408 syllabus as versioned content: four papers, their modules,
-  chapters and 考点, score weights and paper sections, validated at boot.
-- Every artifact re-anchored from free-form subjects to syllabus nodes
-  (expand/contract, V8); the subject module retired.
-- Question bank (V9): content packs imported idempotently, candidate-captured
-  questions, shared validation, honest grading with a self-grade protocol.
-- Practice: topic, weak-point, mistake-redo and random sets; per-question
-  verdicts, 解析 and AI walk-through; a per-考点 report.
-- Mistake book: automatic filing, FSRS-spaced redos, 3-in-a-row resolution,
-  causes and reflections, capture from paper, AI diagnosis.
-- Mastery model and explainable, phase-aware recommendations.
-- Today: exam countdown, due mistakes on the plan, one suggested 考点 per paper.
-- Analytics: score-weighted readiness per paper, practice trend, mistake
-  causes, weakest 考点, time by paper.
-- AI grounded in the exam, the scope, the diagnosis and the candidate's corpus;
-  three streaming tutoring actions; LaTeX rendered everywhere.
-- Exam profile: target year, confirmed-or-estimated date, target scores.
-- Product identity renamed to 11408 Learning System (code, artifacts, UI,
-  docs).
+<a id="schedule"></a>
 
-## M1 — The exam year ✅ (2026-10)
+## 2. 执行顺序和进度
 
-The loop at the **paper level**: what a whole paper yields, where the hours
-go, and a plan that reaches the exam date.
+下表按一名开发者、每周可投入约 5 个开发日估算，以 A1 启动为起点，没有假定学校截止日期。第 1 周结束后按实际速度校准。用户验收、招募、出题审核和真实复测的等待时间另计。表中“待验证”已有实现或现场线索，“待开发”仍缺关键交付，“冻结”只做回归。
 
-- **模考 (sittings, V10):** 真题 by year and 模拟卷 by name, recorded with a
-  score per printed section (or a total). A recency-weighted estimate per
-  paper from whole papers only, the section profile ("where the points go"),
-  the score trajectory against the target, and the 真题 shelf (which years
-  are done, 二刷 included).
-- **The study timer:** one server-side timer per candidate, in the sidebar,
-  the mobile header, Today and on every 考点 page; a start while running is a
-  switch; stopping writes an ordinary study session; a sitting-length block
-  offers to record its score.
-- **规划 (the plan, a read model):** the phase timeline, the study day divided
-  among the four papers (phase base × gap to target, every share explained),
-  this week's hours and whole papers against the plan, and the two-day exam
-  timetable. The calendar became its second view.
-- **Today:** a time band — the day in hours per paper, one tap to time one —
-  above the server-ranked plan; the goal ring in hours with the running timer
-  counted live.
-- The streak counts any study day; the daily goal became the study day
-  (default 8 h, edited in hours); the AI tutor knows the paper estimates and,
-  for general questions, the day's plan.
+| 顺序 | 建议窗口 | 工作项 | 当前状态 | 通过后能交付什么 |
+| --- | --- | --- | --- | --- |
+| [A1](#a1) · P0 | 第 1 周先做 | 小团真实请求、错误与重试 | 双入口故障恢复已实测，待用户验收。真实成功 0/3 | 两个对话入口均可真实回答，失败可恢复且不重复写入 |
+| [A5](#a5) · P0 | 第 1 周 | 隔离账号、冻结算法、划分题族 | 已在 H2 复验，待用户验收 | 两个隔离测试账号、原规则回放、8 个独立题族与曝光检查 |
+| [A2](#a2) · P0 | 第 1–2 周 | 记忆卡统计与考试日期 | 已定位，待修复 | 列表、队列、今日页一致，考试两天文案正确 |
+| [A3](#a3) · P0 | 第 2 周 | 考纲和模考切换 | 待复现及修复 | 乱序、失败、重复切换均不串科，不误开卷 |
+| [A4](#a4) · P0 | 第 2 周建档，每阶段复测 | 液态玻璃与悬浮窗 | 样式冻结，部分已测 | 有可比较的录屏、尺寸、无障碍与性能记录 |
+| [B1](#b1) · P1 | 第 3–4 周 | 作答防重、错题重练和推荐快照 | 待开发 | 一次练错到到期复练的完整路径可重放 |
+| [B2](#b2) · P1 | 第 5 周 | 小团检索、引用和回跳 | 待开发 | 能查本人笔记及题解，无证据时清楚说明 |
+| [C1](#c1) · P1 | 第 6 周 | 笔记关联、每日任务、分析回写 | 待开发 | 从依据到行动再到完成记录的链条可追溯 |
+| [C2](#c2) · P1 | 第 7–8 周 | 新题验证与推荐对照 | 待开展 | 可复现实验、样本量、失败案例及论文图表 |
+| [D](#phase-d) · 发布前 | 第 9–10 周 | 交叉验收、部署、论文与演示 | 待开展 | 可从干净环境复现的答辩版本和验收记录 |
 
-## M2 — Question bank & timed papers ✅ (2026-10)
+**当前停在 A5，等用户验收**
 
-The system for content at scale, and every paper sat in the app. Plan:
-[`m2-plan.md`](m2-plan.md); binding decisions: `architecture.md` § M2; handoff:
-[`m2-handoff.md`](m2-handoff.md).
+1. 每轮只做一个工作项。更新本报告后停下，由用户按[本轮清单](#a5-check)验收。收到反馈后先处理当前项的问题，用户确认后再进入下一项。下一项候选为 A2，尚未开始。
+2. 本轮按用户指示先推进 A5，A1 继续保留[独立验收清单](#a1-check)。待后端配置好密钥，再验证真实回答与入库。推进 A5 不代表 A1 已通过。
+3. A5 在开放检索、调整算法或采集实验数据之前完成。B1 的稳定作答与来源标识供 B2、C1、C2 复用。B1 可用后尽早收集有授权的练习与复测记录，避免最后两周才发现样本不足。
 
-- **The content pipeline.** Packs format v2 (groups, questions, library
-  papers), one pure validator behind the boot, the tests and an offline check
-  that also prints coverage; integer pack versions with the live version
-  recorded and older content refused; content shipped in the jar or from a
-  packs directory without a code release; seeded generators for computed
-  408 families; the authoring guide (`content/README.md`).
-- **The blueprint as structure.** Suggested minutes per printed section and
-  the real paper's slots, so 组卷 assembles a paper — whole or one section —
-  module by module as it is printed, preferring what the candidate has not
-  seen, and says plainly which slot the bank cannot fill.
-- **Papers sat in the app**, all four, every printed section: library papers
-  and assembled ones; the server's clock with autosave, resume after a closed
-  tab and hand-in at zero; flags and a section navigator; English texts beside
-  their questions with the open blank lit; no verdicts before the hand-in;
-  automatic grading where the grader can judge (多选 all or nothing, fill-blanks
-  by their accepted forms) and the candidate's own scoring of the rest against
-  the reference and its 得分点; a report by section, by time and by 考点; an
-  ordinary, read-only 模考 record that feeds the estimate, the plan, mastery,
-  analytics and the mistake book; Today's paper row.
-- **Content today: 716 questions.** 408 has 586 (five disjoint whole papers);
-  政治、英语一 and 数学一 have exactly one whole paper each, completed with
-  **original samples labelled 原创样题 · 非真题** that exist to prove every format
-  works end to end, plus one sample library paper each.
+<a id="baseline"></a>
 
-Not met, carried forward:
+## 3. 当前基线与问题判断
 
-- **Bank depth.** The targets stand — 30–50 questions per weight-3 考点 in
-  数学一 and 408, several papers' worth of English texts and politics sets —
-  and are now content work: the content owner writes or licenses packs and
-  publishes them through the pipeline (`content/COVERAGE.md` shows the gaps).
-- **Licensed past papers.** The library-paper format preserves printed order
-  and sections and takes `kind: past_paper` with its year; no 真题 is shipped.
-- **Figures in questions** (408, 数学) — still needs object storage (M4) or
-  packs that embed vetted assets.
+A1 开发前的代码基线为 `0fb3816` 加工作区导航调整。下列 Demo 数字来自 2026-12-26 巡检，能说明当时的状态。该轮实答 1 题、产生 1 次 AI 测试对话，原记录保留。历史快速交卷和模拟数据不得混入真实学习效果评估。
 
-## M3 — Grounded AI, the next step
+| 范围 | 已有能力和可核对的证据 | 本计划处理的缺口 |
+| --- | --- | --- |
+| M0–M2 | 已有四科考纲、专项练习、FSRS-6、错题本、笔记、专注计时、规划、模考与分析。题包支持版本校验、组卷、限时作答、续答、客观判分和自评。见[业务模型](product-domain.md)及[M2 交付记录](m2-handoff.md) | 四科完整流程仍须在本次候选版复验，旧版通过记录不能直接签收 |
+| 内容 | A5 前 716 题，新增两道原创练习题后[公开题库](../content/COVERAGE.md)共 718 题。政治 42、英语一 60、数学一 28、408 为 588，408 覆盖 121 个考点。按现有蓝图分别可组 1、1、1、5 套整卷 | 组卷能力与独立样本量分开统计。另有 4 道离线题未计入。前三科含原创样题，当前未提供历年真题 |
+| 小团 | [悬浮窗](../web/src/features/ai-tutor/XiaotuanWindow.vue)、[完整对话](../web/src/features/ai-tutor/AiTutorView.vue)及[三色形象](../web/src/assets/xiaotuan/README.md)已接入。巡检会话只有用户消息，邻近时间日志显示生成 0 字且服务未配置 | A1 已确认本轮预览缺密钥，返回 `190000`。原巡检请求缺少追踪号，无法据此断定两次失败同因。上游状态待验 |
+| 卡片 | Demo 当时卡组、卡片、复习日志均为 0。[空库测试](../server/src/test/java/com/yuka/learning/flashcard/ReviewServiceTest.java)中 `newRemaining=20` 表示每日剩余额度。[卡片页](../web/src/features/flashcards/FlashcardsView.vue)直接把额度加到到期数 | 能解释空库显示 20、点进去无卡。队列已按库存取卡，需统一展示语义及变更后的刷新 |
+| 错题与推荐 | 巡检时 37 条活跃错题未填错因。已有 8 类错因、单条编辑、筛选和到期调度。Demo 累计 62 次作答、60 道不同题。现有推荐按请求计算 | 未诊断是数据状态。尚缺批量标记、选中重练、并发防重证明、历史快照和新题验证 |
+| 科目与日期 | [考纲](../web/src/features/syllabus/SyllabusView.vue)重载时保留旧数据，[模考入口](../web/src/features/papers/components/PaperLauncher.vue)的目录和确认状态可能滞留。考试第 2 天处于冲刺期，距首日为负 1 天 | 需通过弱网回放确认发生路径。今日页直接插入天数会出现“还有 -1 天” |
+| 笔记、计划和视觉 | 已有双链、反链、四科时间预算和今日聚合。[关联栏](../web/src/features/notes/rail/ContextRail.vue)的相关笔记和本篇卡片仍标“规划中”。透明导航、局部高光和胶囊过渡已有实现 | 缺少可靠的段落来源、可编辑任务回写、浏览器和真机验收。视觉偏好暂未定稿 |
 
-- Retrieval over the candidate's notes, cards and the bank's 解析, with
-  citations the UI can open (the Phase 18 plan, re-scoped to 11408).
-- AI-assisted scoring of English writing and translation and of politics
-  analysis answers against published rubrics — always shown as advice beside
-  the candidate's own grade, never replacing it.
-- A weekly AI 复盘 written from M1's numbers: hours per paper against the
-  plan, sittings and their sections, mistakes filed and resolved.
-- Variant questions generated for a 考点 and verified before they enter
-  practice.
+<a id="phase-a"></a>
 
-## M4 — Productization
+## 4. 阶段 A · 修复影响日常使用的问题
 
-- Registration, email verification, password reset.
-- Object storage for materials and question figures (`StorageService`).
-- Contract migration: drop the retired `subjects` table and `subject_id`
-  columns after one release on V8.
-- Deployment (Docker, CI/CD), observability, backups, a content-admin role.
-- Mobile polish of the practice stage (it already works at phone width).
+<a id="a1"></a>
 
-## Carry-forward
+### A1　小团能回答，失败能恢复
 
-- Live verification with a real DeepSeek key of the three tutoring streams and
-  of the two new context lines.
-- Two unexplained native crashes of the dev backend (`0xC0000005`, no JVM
-  crash report) under `mvnw spring-boot:run` during M2 verification; not
-  reproduced afterwards — see `m2-handoff.md` § Open.
-- Liquid Material: B5.2 (the scroll edge under the app dock) and B5.3 (the
-  light-backdrop optics) landed in the 2026-10-17 visual pass, with the
-  English-locale follow-up: the note toolbar sizes to its actions and goes
-  icon-only where they cannot fit, and the dock's stacked labels use their
-  whole cell. The 2026-10-21 pass made the sign-in room a daylight room on the
-  supplied wallpaper, gave the hero slab its
-  light-backdrop optics, made the note editor's `[[` list the first desktop
-  glass beyond the toolbar, fixed the toolbar's lost refraction, added a
-  forced-colours state, 44px touch reach on glass controls and English dock
-  labels at 320px (§25 of `docs/liquid-material-global-reassessment.md`).
-  The 2026-10-23 pass (committed 2026-10-27 on branch `welcome-room-crown-verification`) moved the welcome
-  hero into the same daylight room, gave phone-shaped stages a composition of
-  their own (the crown), raised the Regular rank's body to .78 with one-pass
-  refraction, kept the note toolbar's backdrop on phones, declared keyboard
-  rings on each slab, made a production build honour the declared backdrop
-  (its CSS minifier had made the light-stage slabs follow the theme) and
-  deepened the sign-in error ink; no surface was added (§26). Its verification
-  finished on 2026-10-27 on production builds, in Chrome only: 463 unit tests,
-  type-check, lint and build, 564 interaction checks, the contrast tables of
-  §26.4. Still open: the Product room's scroll edge; the Gecko/WebKit, Windows
-  High Contrast and device checks; the landing dock's current label on upright
-  tablets (3.4–4.3 : 1 bare, 4.6–6.4 with its halo); the note toolbar, its
-  proposal panel and the `[[` list clipping inside a scrolled editor pane
-  (pre-existing positioning); the app-wide dark-theme primary button (a white
-  label on `#7b86e8`, 3.27 : 1 — pre-existing, an app-wide restyle); tier C
-  (reduced transparency) focus rings — the docks' 1.3–3.1 : 1 and, at desktop
-  widths, three of the slab's 2.6–3.0 — and its desktop error line, 4.2–4.3
-  (pre-existing; better than before the pass in every compared figure but one
-  dock ring; deferred — a two-tone ring is the likely fix); and the root-token
-  smoke tints a build still resolves by the theme.
-- The local folder rename to `11408-Learning-System` (it cannot be renamed
-  while an editor or Claude Code holds it open) and the hosted repository
-  renames by the account owner — see README § Repository.
-- Accounts that saved preferences before V10 keep their stored daily goal
-  (the old default was 60 minutes); the plan page edits it in one click.
+**入口**　[模型适配器](../server/src/main/java/com/yuka/learning/ai/provider/DeepSeekProvider.java) · [对话写入](../server/src/main/java/com/yuka/learning/ai/service/AiConversationService.java) · [SSE 转发](../server/src/main/java/com/yuka/learning/ai/stream/SseRelay.java) · [前端流处理](../web/src/features/ai-tutor/provider.ts)
+
+**本轮定位**　本机预览后端未注入 `DEEPSEEK_API_KEY`，其余配置为 `https://api.deepseek.com` 和 `deepseek-chat`。PV 请求在模型适配器的配置检查处结束，未向上游发送。此次可以确认本机失败原因，暂时无法验证密钥有效性、模型可用性和回答质量。
+
+| 范围 | 已实现的行为 |
+| --- | --- |
+| 状态与提示 | [两个入口共用状态栏](../web/src/features/ai-tutor/ChatServiceStatus.vue)，分开显示后端连接、模型配置及本账号现存对话中最近一次完整回答。可重新检查。仅获取配置状态不会触发模型调用 |
+| 同一次提问 | [重试与编辑](../web/src/features/ai-tutor/chatTurn.ts)分开。最新一轮失败可原地重试，复用问题、范围与请求编号，尝试次数递增。重新编辑只回填草稿，发送时作为新问题。服务端按账号、会话、请求编号和角色约束唯一性，并发重复请求复用记录。已完成的回答可直接重放，超过 5 分钟仍未完成的请求可手动重试 |
+| 流式回答 | 模型调用出字前遇到暂时故障最多尝试 3 次，出字后不自动重发。服务端每 5 秒检查一次，55 秒无有效文本或总时长 240 秒时取消，SSE 上限 255 秒。前端空闲与总时限分别为 65 和 270 秒。正常结束并保存非空文本后才报告完成，空流、异常结束和截断均有提示，断流保留已收到内容 |
+| 访问与排查 | [考试限制](../server/src/main/java/com/yuka/learning/ai/controller/ExamChatGuard.java)覆盖对话和讲解接口。流结束时只在同一个 HTTP 请求内保留登录身份。日志用请求编号和尝试次数关联状态码、首字耗时和总耗时，关闭开发环境 SQL 参数输出，避免记录密钥、正文和上游原始响应 |
+
+<a id="a1-check"></a>
+
+#### A1 用户验收清单
+
+在独立预览中使用演示账号。预览使用 H2 内存库，刷新会保留会话，重启后端会清空本轮样例。日常 MySQL 与巡检 Demo 不受影响。
+
+- [ ] 打开“小团 · AI 助理”，展开“后端在线 · 模型未配置”，确认能看到本账号尚无完整回答。点“用例子讲清楚 PV 操作和信号量”，确认只填入草稿。
+- [ ] 发送后看到具体配置提示。展开“请求编号”，点“重试”，确认编号主体不变、次数从 1 变为 2，聊天区仍只有一条问题和一次失败提示。
+- [ ] 刷新当前会话，检查次数和提示仍在。点“重新编辑问题”，原文回到输入框，没有自动发送。
+- [ ] 回“今日”打开小团悬浮窗，输入同一句提问并发送、重试，再点“在小团对话页打开”。检查同一会话的原文、次数和状态一致。
+
+**A1 剩余验收**　密钥只在本机后端环境中配置，重启后先确认“模型已配置”。用无私人资料的账号连续完成 3 次真实 PV 问答，每个入口至少一次。逐次记录首字、总耗时、有效结束、刷新后的唯一回答及所属账号，另验考点讲解、单题讲解和错题诊断。还需在隔离 MySQL 上验证 [V13 迁移](../server/src/main/resources/db/migration/V13__xiaotuan_chat_turns.sql)与旧会话兼容性，复测断开模型时独立练习和复习。以上完成前不勾选整项通过。
+
+**保留的体验要求**　默认樱花粉，另有高亮柠檬黄和鸢尾紫。设置与窗口同步，OSS 加载失败回退同色本地资源。保持拖动、键盘移位、Esc、按账号记住显隐，独立对话页避免重复挂载，考试中隐藏助理。交互与视觉复验见 [A4](#a4)。
+
+<a id="a2"></a>
+
+### A2　卡片统计和日期边界
+
+以[复习服务](../server/src/main/java/com/yuka/learning/flashcard/ReviewService.java)为准。校验卡组归属，统一用户、卡组范围、有效记录、时区和计算时刻。保留 `newRemaining` 的额度含义。“已到期”仅计已学且到期的卡，“可学新卡”取未学库存与当天剩余额度的较小值，“现在可复习”为二者之和。各组共享每日额度，不能将各组可学数直接相加。
+
+| 同一时刻、同一范围 | 已到期 | 可学新卡 | 可复习队列 |
+| --- | ---: | ---: | ---: |
+| 空库，额度剩 20 | 0 | 0 | 0 |
+| 新增 1 张未学卡，额度充足 | 0 | 1 | 1 |
+| 25 张未学卡，额度剩 20 | 0 | 20 | 20 |
+| 2 张到期、3 张未学，额度剩 1 | 2 | 1 | 3 |
+| 唯一到期卡已评至未来，无新卡 | 0 | 0 | 0 |
+
+**验收**　新增、生成、删空、评分、退出复习后，对照卡片列表、卡组角标、摘要、今日页和实际队列。覆盖跨午夜、短间隔再次到期、多个卡组、账号切换。请求失败显示重试，未知值显示“—”。
+
+[考试阶段](../server/src/main/java/com/yuka/learning/exam/ExamPhase.java)以初试首日计算天数。[今日页](../web/src/features/workspace/TodayView.vue)按用户时区区分考前、考试首日、考试第 2 天、已结束。覆盖预计日期、确认日期和下一年度目标，不能显示负倒计时或擅自改掉已保存的目标。
+
+<a id="a3"></a>
+
+### A3　科目切换期间始终显示正确内容
+
+保留 [useAsync](../web/src/composables/useAsync.ts) 对迟到响应的拦截。考纲切换即隐藏旧推荐并显示骨架。模考清空旧目录、分区选择和确认弹窗，用科目及递增请求序号校验成功、失败和结束回调。开卷前由服务端核对科目、试卷及分区。全科未完试卷单独列出并标科。
+
+**验收**　四科分别执行 A→B→A、A→B→C，注入 0、300、2000 毫秒响应及失败。逐步断言标题、推荐、分值、入口均属于当前科目。旧失败不能覆盖新成功，新失败只出现当前科目的重试。旧弹窗无法误开卷。
+
+<a id="a4"></a>
+
+### A4　冻结视觉基线，保留独立验收
+
+[导航](../web/src/components/experience/GlassDock.vue) · [材质](../web/src/components/experience/GlassSurface.vue) · [指针高光](../web/src/composables/useDockLight.ts) · [胶囊运动](../web/src/composables/useNavIndicator.ts) · [材质登记](../web/src/components/experience/__tests__/materialSurfaces.ts)
+
+**当前决定**　暂停美术调整。保留登录卡片的磨砂和导航的透明效果，导航底色不透明度 5%，登录选中胶囊底色 0%。中央无白色渐变和二次模糊，细高光、浅阴影和折射集中在边缘。仅在导航内跟随鼠标，跟随和回位时间常数约 78 和 215 毫秒，不恢复全页指针圆圈。若重启视觉优化，先用相同壁纸、窗口和切换路径对照改动前与当前版本的录屏，再决定取舍。
+
+| 验收项 | 检查方法与目标 |
+| --- | --- |
+| 几何与动效 | 登录三项用鼠标、键盘、跨项和快速折返测试。移动中居中放大、沿行进方向轻微拉长，停稳后平滑缩回。文字不缩放。两轴中心误差 ≤ 1px，静止上下各 8px，按压和水平拖动超过 6px 后均不越框 |
+| 交互与降级 | 侧栏切换失败回到已确认项，重复点击不重新起步。移动六项及“更多”可用。悬停不改变选中项，离开约 1.5 秒后回中并停止指针动画。触屏、窄屏及减少动态时使用静态高光。无 SVG 时保持清晰边缘，减少透明度或高对比度时使用可读回退 |
+| 视觉与性能 | 覆盖四张壁纸、明暗主题、320/390/640/641px、平板、真机软键盘及键盘焦点。正文、题解和计划保持实色阅读面。目标为普通小字对比度 ≥ 4.5∶1。生产构建在注明型号的 60Hz 设备上做 3 次 10 秒往返，目标帧间隔 P95 ≤ 20ms，导航引发的超过 50ms 长任务为 0 |
+
+上一轮桌面预览中，登录胶囊从 136×56px 放大至约 149×62px 后复原，停稳两轴偏差为 0。已抽看浅色和深色侧栏、390px 移动底栏。这些观察仅覆盖本机预览，真实设备、跨浏览器、对比度和性能仍待测。
+
+<a id="a5"></a>
+
+### A5　保护实验数据并复现原推荐
+
+**本轮交付**　[题族清单](../experiments/a5/split.json) · [冻结结果](../experiments/a5/frozen.json) · [双账号集成测试](../server/src/test/java/com/yuka/learning/mastery/A5BaselineTest.java) · [复验脚本](../experiments/a5/verify.mjs)
+
+示范点为 408 操作系统的“进程与线程的概念、状态与转换” `cs408.os.process.concepts`，权重 3。PV 操作归在 `cs408.os.process.sync`，现有 11 道，未混入本次样本。示范账号的错误来自模拟作答，不能据此认定真实学生的弱点。
+
+| 用途 | 题数 | 独立题族 | 去重及隔离方式 |
+| --- | ---: | ---: | --- |
+| 日常练习 | 6 | 4 | 原 001 和 c004 同考三态转换，011 和 c005 同考线程私有栈，每组只计 1 族。新增 c021、c022 分别考进程控制块和处理器约束下的状态数量。[操作系统题包](../content/packs/cs408-os.mjs)升至 v2，保留原题与历史记录 |
+| 开发验证 | 2 | 2 | 新编样题，单独保存在实验目录，不能进入练习、组卷或最终计分 |
+| 最终留出 | 2 | 2 | 新编未发布样题，原文仅在本机私有目录。版本清单只保留标识、用途、排除原因和整组校验值，验收页不显示内容 |
+
+**保护方式**　离线题位于应用和公开题包目录之外。[题包校验器](../server/src/main/java/com/yuka/learning/content/PackValidator.java)拒绝导入保留的 `eval-` 题号。[离线检查](../experiments/a5/audit.mjs)核对成员、版本和内容，检查公开题包中是否出现离线题号、完整题干或解析。相近解法由人工按题族审核，自动检查无法识别所有改写。两份模拟历史只允许练习题。后续采集真实样本时，还需逐人核查作答、解析、演示和材料曝光，见过同族题或缺少可靠记录时从最终评估排除。
+
+**原规则基线**　版本 `a5-v1`，源提交 `0fb3816` 加工作区，固定北京时间 2026-12-10 09:00，模拟初试首日 2026-12-26，冲刺阶段。只在回放时按闭区间读取截止时刻及之前 365 天的作答，另测两端各相差 1 秒的记录。考点和错题状态取自冻结数据集，不支持从当前生产表反推任意历史。种子 `11408` 用于离线演示题族代表题的顺序，普通随机练习和组卷仍使用产品原有随机逻辑。
+
+| 测试账号 | 示范点输入 | 原掌握度 | 408 排名 | 今日跨科前三 |
+| --- | --- | ---: | ---: | --- |
+| A · alpha | 6 天、2 天前各错一道不同题族的题，2 条活跃错题 | 17.7% | 1 / 121 | 第 2 |
+| B · beta | 0 次作答，0 条错题 | 未测 | 19 / 121 | 未入选 |
+
+两个账号均为测试期间创建的临时账号，通过登录接口分别认证。测试使用全新 H2 内存库，结束后回滚，重跑即可重置。没有向日常数据库添加测试用户或写入历史。原规则对未测考点也有优先分，B 的位次不代表测出了掌握度。
+
+<a id="a5-check"></a>
+
+#### A5 用户验收清单
+
+在仓库根目录执行 `node experiments/a5/verify.mjs`。脚本需要已缓存的 Maven 依赖和本机封存文件，运行成功后打开 `server/target/a5/acceptance.html`。完整原始排序见同目录 `replay.json`。页面可离线查看，无需启动日常服务。
+
+- [ ] 对照上表，展开两栏的 408 完整名单，确认同一考点分别排第 1、第 19，B 显示未测。
+- [ ] 核对每科和今日跨科前三。复跑时检查四科全部候选的顺序、得分及原因与冻结数据相同。
+- [ ] 检查题族分配为 4 / 2 / 2，公开题数 718，验收页不包含留出题原文。缺少封存文件或版本不同应停止，不自动更新冻结结果。
+
+**保存与复验范围**　`.a5-private/final.a5` 在 Git 忽略范围内，换机前需单独安全备份。普通代码仓库只运行公开部分的测试，完整复验必须有原封存文件。当前覆盖 H2 及现有接口；正式使用前还需独立审题、真实曝光核对、MySQL 与双浏览器复验。B2 实现全文检索后增加检索索引和引用回跳检查。8 个独立题族仅用于检验流程，多考点推荐实验仍需覆盖完整候选集。
+
+<a id="phase-b"></a>
+
+## 5. 阶段 B · 一次练错如何改变下一次推荐
+
+<a id="b1"></a>
+
+### B1　作答、错题和推荐可回放
+
+**代码入口**　[练习提交](../server/src/main/java/com/yuka/learning/practice/PracticeService.java) · [作答表](../server/src/main/resources/db/migration/V9__question_bank_practice_mistakes.sql) · [错题调度](../server/src/main/java/com/yuka/learning/mistake/MistakeScheduling.java) · [错题页](../web/src/features/mistakes/MistakesView.vue) · [今日聚合](../server/src/main/java/com/yuka/learning/workspace/WorkspaceService.java)
+
+| 开发次序 | 要保存或实现的内容 | 故障验证 |
+| --- | --- | --- |
+| 1. 提交防重 | 区分普通练习、模考、线下补录和主观题自评。练习用用户、会话、题目及业务来源标识一次提交。先查历史冲突，再用唯一约束或等效串行写入保护。作答与错题调度同事务，保留题目版本、当时考点、评分方式、时间和结果 | 双击、并发、响应丢失再提交只计一次。同请求返回原结果，答案冲突明确提示。跨会话合法重练仍保存，空会话补录与后续自评不被误拦 |
+| 2. 错因和重练 | 保留未诊断及概念、方法、计算、审题、记忆、粗心、时间、其他 8 类。批量标记先预览，覆盖旧错因需确认，逐条反馈失败。支持选中一键重练与到期重练 | 用户、科目、考点、错因、到期范围和上限在角标与取题时一致。跨账号 ID 不写入。提前答对不增加到期连对 |
+| 3. 推荐快照 | 保存用户、时区、计算时刻、触发事件、历史截止点、题库和算法版本、阶段、候选及排除原因、分项得分、排名与真实展示位。区分按科列表和今日跨科结果 | 刷新、重启后能按快照重现当时顺序。后续改题、时间衰减不改写旧结果。相同输入重读不重复计数 |
+| 4. 解释结果 | 展示有效作答次数、不同题数、可练新题量、最近练习、未解决错题、权重和理由。无证据显示“未测”。由后端计算，小团解释 | 考点因刚练过或跨科分配退出前列时能解释。卡片评分和手动勾选任务不生成题目作答 |
+
+**固定验收脚本**　用“进程与线程的概念、状态与转换”空白账号逐步存下作答 ID、错题状态、掌握度与推荐快照。
+
+| 操作 | 预期 |
+| --- | --- |
+| 首次答错 A，刷新后重放同请求 | 1 条有效作答、1 条活跃错题、有到期日，原模型约 25%，不同题数 1。重试不重复计分或调度 |
+| 标记错因，从同一份数据分别跑提前答对和到期答对 | 提前分支连对仍为 0。到期分支能抽到 A，答对后连对为 1，到期日更新，累计作答 2 次、不同题数 1 |
+| 查看前后快照，答同考点未见练习题 B | 不同题数变为 2，能指出哪条证据改变了排序。刷新后记录一致。另验连续 3 次到期答对出库、再错后重新激活 |
+
+<a id="b2"></a>
+
+### B2　小团的解释能回到原文
+
+从[学习上下文](../server/src/main/java/com/yuka/learning/ai/context/LearningContextService.java)和[讲解与制卡](../server/src/main/java/com/yuka/learning/ai/service/AiGenerationService.java)扩展。普通问答已有学习概况与笔记标题，单题讲解已有对应解析。下一步补全文检索和可核对的引用。
+
+1. **限定资料。** 先按账号、题目可见性、考试状态及留出清单过滤。第一批查本人笔记正文和可见题库解析，以考点及关键词分段检索。先测中文和英文召回，再决定是否加入混合检索或卡片。索引失败不阻塞笔记保存，删除和撤权即时生效。
+2. **给出证据。** 服务端将命中段落作为资料处理，忽略资料中的指令。限定上下文长度，流式回答附来源列表，引用绑定类型、稳定 ID、版本和段落。只允许本次召回的标识。无命中时明确说明“在可用笔记和题解中未找到依据”。检索故障单独提示，保留重试。
+3. **能回跳。** 从悬浮窗、完整对话和历史消息点回原文时重新鉴权。版本变化提示差异，删除或撤权不再返回原片段。模考交卷前，普通聊天、讲题、诊断、历史引用和直接接口都不能泄露在考答案。
+
+**验收**　用 PV 操作、进程状态两组人工标注问题，覆盖仅笔记、仅题解、两者都有、无资料、指令干扰、来源改删、检索超时和考试中。两个账号创建同名笔记，交叉验证检索、缓存、链接与历史。越权命中、伪造来源和试卷泄题均为 0。全部有效引用能定位，逐条人工核实是否支持结论。
+
+<a id="phase-c"></a>
+
+## 6. 阶段 C · 把建议变成可检查的学习结果
+
+<a id="c1"></a>
+
+### C1　笔记关联、每日任务和分析
+
+- **笔记**　按反链、共同考点和手动关联列出相关笔记并标理由。制卡时保存源笔记 ID 和段落，汇总本篇卡片、到期数、关联考点和错题。存量卡片允许人工补关联，同考点不能自动视为同来源。重命名后保持可跳，删除后同名新建不得接管旧链接。
+- **任务**　复用[四科时间预算](../server/src/main/java/com/yuka/learning/plan/PlanService.java)。优先到期复习，再按薄弱点与可练题量生成带快照、考点、题量、时长和理由的草案。可替换、拆分、延期、锁定与撤销。超预算显示待安排量，重算保留人工调整。
+- **回写**　关联任务、练习或复习及真实计时。完成后同步今日、规划和分析。重复回调不能重复累计用时，重新打开任务不删除作答。指标展示样本量、计算窗口和缺失处理。[模考近期估算](../server/src/main/java/com/yuka/learning/sitting/ScoreEstimate.java)只计近 90 天整卷，按 30 天半衰期加权。分区练习、考点掌握度和考试成绩估算分别展示。
+
+**验收**　用 30 分钟预算、一项到期复习和两个薄弱点生成一天计划。替换并锁定一项，刷新后保留。完成练习后重复发送回调，完成数和时长只增加一次。沿任务回查推荐和作答，沿卡片回到笔记。分别验证零场、单场和多场模考，不输出提分承诺。
+
+<a id="c2"></a>
+
+### C2　毕设实验与选型
+
+**原规则**　[掌握度服务](../server/src/main/java/com/yuka/learning/mastery/MasteryService.java)读取近 365 天作答。[原模型](../server/src/main/java/com/yuka/learning/mastery/MasteryModel.java)按 30 天半衰期衰减，错、部分正确、全对分别计 0、0.5、1。掌握度为 `(0.5 + 加权得分之和) / (1 + 权重之和)`。[原推荐](../server/src/main/java/com/yuka/learning/mastery/RecommendationService.java)综合分值、掌握度或未测阶段权重、活跃错题和最近练习时间，今日再做跨科分配。
+
+[证据查询](../server/src/main/java/com/yuka/learning/question/mapper/QuestionAttemptMapper.java)按作答和考点返回，未将题目 ID 交给模型。固定时刻、单一考点且无其他历史，答对 1 次为 75%，同题跨会话答对 4 次和 4 道不同题各对 1 次均为 90%。这证明原模型给两种证据相同权重。是否高估以及幅度多大，需要独立新题验证。
+
+**实验步骤**
+
+1. 按人、按时间切分。每个推荐时点只读当时已存在的作答、错题、标签与目标。开发集确定重复题降权、弱点阈值、每点最低复测题数、K、预算和种子，写入实验配置。最终留出集只用于锁定方案后的评估。
+2. 保留同题间隔复习的价值，试验降低短时间重复正确的增量权重，以不同题数和未见题量辅助排序。分别运行只改掌握度、只改排序、两者都改，区分改动来源。
+3. 使用相同 408 快照、相同候选、相同 K 和相同题量或时长，对比多组固定种子的随机、旧规则和新规则。可加最低正确率优先作辅助对照。候选数应大于 K。用未参与训练的独立复测标注弱点，覆盖被推荐与未被推荐的考点。证据不足记未知，另报比例。
+4. 小团使用相同问题、模型和配置，对照原上下文与加入检索后的回答。事先标注应命中的来源及无资料样例，人工复核引用是否支持结论，记录错误类型。
+
+| 要回答的问题 | 主指标和分母 |
+| --- | --- |
+| 掌握度能否反映新题表现 | 暂把掌握度当作答对概率，检验该假设。Brier 分数为 `平均值((预测概率 − 实际正误)²)`，越低越好。限同一批可判定的首次独立新题作答。冷启动、重复练习分组报告，自评、未答和部分正确单列 |
+| 同等预算能发现多少薄弱点 | 建议主报 K=3。覆盖率为 `前 K 个推荐命中的已确认薄弱考点数 / 同一候选集中已确认薄弱考点总数`。分母为 0 记不适用，区分无弱点与复测不足。辅报重复题占比、实际预算和随机组波动 |
+| 小团能否给出可靠依据 | 分别报告命中标注来源数 / 应命中来源数、有效支持引用数 / 全部引用数、人工判对回答数 / 可评回答数、正确说明无资料数 / 无资料问题数。无引用和检索故障单列，防止少答抬高比率 |
+
+**交付与决策**　保留匿名输入、题族划分、时间边界、版本、种子、复跑脚本和逐策略结果表。按用户汇总后再比较，报告人数、独立题数、预测数、有效快照数、弱点数及局限。模拟数据与真实数据分表。新规则无稳定改善时保留旧规则并报告原因。离线结果只支持历史回放结论，真实提分需要另做等时练习和延迟复测。
+
+<a id="phase-d"></a>
+
+## 7. 阶段 D · 发布和答辩验收
+
+| 必交项 | 通过条件与留存材料 |
+| --- | --- |
+| 一条完整学习路径 | 按第 1 节演示主线录制，附脱敏作答、错题调度、引用位置、任务记录、推荐前后快照和新题结果。现场可用预置的不同到期状态复演，注明模拟时间 |
+| 四科与账号 | 每科走完组卷或选卷、计时、保存、断线续答、交卷、自评、结果和估算。覆盖超时交卷、重复提交、题量不足和交卷前保密。两账号交叉检查笔记、卡组、错题、任务、会话、引用、推荐及直接访问 |
+| 小团与视觉 | 复跑 A1、A4、B2。交付脱敏请求时间线、引用核对表、明暗和触屏录屏、性能轨迹，注明设备、浏览器和构建。复测 Windows 高对比度、Firefox、WebKit、窄屏编辑器浮层裁切与深色按钮对比度 |
+| 可部署、可恢复 | 干净环境按[启动说明](../README.md)安装，验证 Flyway 迁移、题包导入、配置缺失降级、备份恢复和异常日志。保留隔离演示账号与可重置样例。旧版开发进程曾异常退出，若复现记录 JVM、启动方式和崩溃报告 |
+| 论文与演示 | 交付架构与数据流图、数据字典、实验配置、对照图表、失败案例、限制、论文和答辩演示。真实模型不可用时展示明确错误和已标注的历史录屏，仍需单独完成真实请求验收 |
+
+**范围取舍**　工期紧张时先缩减装饰动效、额外报表和实验科目，保留足以比较推荐的候选与独立题。保留小团真实调用和引用、透明导航及无障碍回退、作答防重和四科流程。真实样本不足时写明可行性及缺口，不补造结论。
+
+**毕设后再排期**　M3 扩展包括卡片检索、用户确认后保存的学习偏好、周报、经审核的变式题和主观题辅助评分。M4 包括注册与找回密码、材料与题图存储、旧科目字段清理、内容后台、自动部署及监控。题库长期目标为数学一和 408 的高权重考点各 30–50 道，补充英语阅读和政治材料，真题需有授权。早期通用平台的付费、社区和离线功能暂不排期。
+
+<a id="verification"></a>
+
+## 8. 验收记录与后续维护
+
+### A5 本轮实测（2026-12-27，待用户验收）
+
+| 检查 | 结果 | 范围与证据 |
+| --- | --- | --- |
+| 旧规则回放 | 一键复验通过。两账号各 203 个按科候选和 3 个今日推荐均重复得到相同顺序和得分。对副本改动一项分数，核验能识别差异 | 408 为 121 个，数学一 31 个，英语一 20 个，政治 31 个。浏览器已核对验收页，展开 B 的 408 名单可见示范点排第 19 位 |
+| 题包与隔离 | 19 个题包通过内容校验，生成文件一致。H2 两账号在已测路径中命中最终留出题和解析均为 0，互访练习会话均返回 403 | 检查题库全表、考点列表与详情、专项、随机、薄弱练习、错题列表、推荐、408 组卷和开卷、小团学习上下文与不存在的题目讲解入口。没有调用真实模型或完整交卷 |
+| 回归 | A5 新增 3 项集成测试通过，前端 509 项通过。后端共 297 项，296 通过，唯一失败仍为 A2 跟进的考试日期断言 | 首次全量回归发现严格时间上界可能排除刚写入的日常作答，现仅在回放时启用。复测确认小团能立即读到作答与错题，截止边界测试通过 |
+
+### A1 上轮实测（2026-12-27，待用户验收）
+
+| 检查 | 实测结果 | 证据与边界 |
+| --- | --- | --- |
+| 完整对话页 | 发送 PV 示例，重试后仍为一轮，刷新显示第 2 次，重新编辑恢复原文 | 请求 `61207612…/1`、`/2`。两次服务端流处理耗时 5、1 毫秒 |
+| 今日页悬浮窗 | 同一句 PV 问题单独建会话，重试后打开完整页，编号与次数一致 | 请求 `115ce8a4…/1`、`/2`。耗时 4、25 毫秒。预览中两条同名会话分别来自两个入口 |
+| 服务日志 | 上述 4 次均为 `190000`、`firstMs=-1`。排查并修复流结束时异步请求丢失登录身份的问题，复测未再出现拒绝访问 | 这些数字只反映本机缺配置时的处理时间。未产生模型首字，真实成功 0/3 |
+| 前端 | 40 组共 509 项全部通过，构建及本次涉及模块的 ESLint 通过 | [悬浮窗测试](../web/src/features/ai-tutor/__tests__/companion.spec.ts)覆盖重复点击、草稿保留、超时、取消、断流、错误分类及无 `randomUUID` 的环境 |
+| 后端 | 离线 H2 共 294 项，293 通过，1 项原有考试日期断言失败。新增的 13 项均通过 | [会话测试 5 项](../server/src/test/java/com/yuka/learning/ai/AiChatTurnTest.java)涵盖并发防重、替换残缺回答、账号隔离、考试限制及请求身份。[模型适配器测试 8 项](../server/src/test/java/com/yuka/learning/ai/DeepSeekStreamTest.java)使用模拟流，覆盖配置、鉴权、额度、模型错误、限流、超时、断流及首字前重试 |
+| 环境限制 | 本机浏览器、前端生产构建、本地后端与独立 H2 测试结构。未连接日常 MySQL，未改巡检 Demo | 真实模型、MySQL 迁移与多账号浏览器实测仍待核验。当前仅请用户核验[故障恢复清单](#a1-check) |
+
+### A1 开发前的验证基线（2026-12-27）
+
+| 检查 | 结果 | 下一步 |
+| --- | --- | --- |
+| 前端单测 | 40 组、507 项通过 | 新增每个业务边界的回归用例，再做真实界面验证 |
+| 后端离线 H2 全量测试 | 281 项，280 通过，1 失败。[AiContextTest](../server/src/test/java/com/yuka/learning/ai/AiContextTest.java) 的 `contextAlwaysCarriesTheExamAndTargetsOnceSet` 断言始终包含“天” | 本机日期为预计初试第 2 天，学习上下文只在剩余天数非负时拼接倒计时。A2 用固定日期分别断言考前、两天考试和考后文案，同时修今日页。该失败与上游模型连通性分开排查 |
+| 题包生成一致性 | `node content/generate.mjs --check` 通过 | 只证明生成文件与源一致。独立性、试卷质量和留出隔离需另验 |
+| 待完成的运行验收 | 真实模型连续成功、弱网乱序、双账号、完整模考、学习路径、移动真机、生产性能和对照实验均未签收 | 逐项记录版本、环境、操作、预期、实测结果与证据位置 |
+
+在仓库根目录用 PowerShell 复跑。离线 Maven 需要本机已缓存依赖，缺失时按[工程说明](../README.md)准备环境。
+
+```powershell
+node content/generate.mjs --check
+Push-Location server
+mvn.cmd -o test
+Pop-Location
+Push-Location web
+npm.cmd run test:unit
+npm.cmd run build
+Pop-Location
+```
+
+**维护方式**　每次开发先读第 2 节，只推进依赖已满足的工作项。涉及表结构时同步 Flyway 迁移和 H2 测试结构，检查账号隔离、中英文文案、失败恢复与回归。完成后在本文件更新状态及下一项，把实际证据追加到下表。实现、测试通过和体验签收分别记录。交付截图、测试日志、实验数据和规范可独立保存，不再新建并行开发计划。
+
+| 日期 | 工作项与版本 | 证据及结论 | 下一步 |
+| --- | --- | --- | --- |
+| 2026-12-27 | 计划合并，`0fb3816` 加工作区 | 已整合产品里程碑、毕设、巡检、阶段计划与视觉方案。本节为首轮验证记录 | A1 真实问答定位，A5 隔离实验数据，A2 修复统计及日期边界 |
+| 2026-12-27 | A1，`0fb3816` 加工作区 | 双入口均已验证缺配置时的提示、重试与恢复，模型未接通，尚未签收 | 用户指示先推进 A5，A1 保留真实模型及数据库验证 |
+| 2026-12-27 | A5，`a5-v1` | 双账号模拟历史、原推荐回放、4 / 2 / 2 题族分配与隔离检查通过。未修改日常数据库 | 停在[用户验收](#a5-check)。下一项候选为 A2 记忆卡统计与考试日期 |

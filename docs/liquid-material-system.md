@@ -199,7 +199,10 @@ per-frame state.
   at a third of the bar's strength for exactly this reason.)
 - Put two hero slabs in one view.
 
-## 9. Roadmap
+## 9. Historical material decisions
+
+The following notes record earlier releases. The [development plan](roadmap.md#phase-a)
+tracks current navigation behavior and visual acceptance under A4.
 
 > **2026-09-16:** P1, P2 and the map-regeneration item below now have owning
 > phases (B4, B1, B1) in `docs/liquid-material-global-reassessment.md` §20;
@@ -260,5 +263,5 @@ Phase 17.2 delivers material *coherence*. What it deliberately does not do:
 | **P2** | **Accessibility** — `prefers-reduced-transparency` folded into one boot-resolved quality tier alongside SVG support, reduced motion, coarse pointer; exposed as `data-glass-tier` on `<html>` (audit R8) | Apple treats Reduce Transparency as a first-class material state; we handle it nowhere. One decision applied everywhere, rather than three independent per-instance probes. |
 | **P2** | **Press/focus illumination** (audit R6) — the rim brightens under a press, focus lifts an edge | The gated variables already exist and nothing drives them. Cheapest real gain in tactile quality. |
 | **P3** | **Transition morphing** (audit R7) — a menu emerging from its button, the dock contracting on scroll | A **constitution amendment**, not a task. Note the distinction the audit drew: hover-follow deformation stays rejected forever; *transition-time* morphing was rejected only by association with it and deserves its own decision. |
-| — | Map quality — SDF profile, explicit edge mask, `yChannel` resolution | Owned by `docs/phase18-glass-upgrade-plan.md`. Sharpening three surfaces mattered less than the rest of the app running a forbidden material, which is why this phase went first. |
+| — | Map quality — SDF profile, explicit edge mask, `yChannel` resolution | Deferred during the original consolidation of the material system. |
 | — | Debounced map regeneration (audit §3.3) | A genuine defect and a one-line fix, but a *performance* change inside the primitive. Ships on its own so a regression is attributable. |

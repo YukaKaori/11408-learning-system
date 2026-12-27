@@ -399,7 +399,7 @@
               strength; what is left (1 − depth) still passes under the bar,
               so the user can see the page continues */
   --scroll-edge-band: 48px;
-  --scroll-edge-depth: 0.9;
+  --scroll-edge-depth: 0.975;
 
   color-scheme: light;
 }

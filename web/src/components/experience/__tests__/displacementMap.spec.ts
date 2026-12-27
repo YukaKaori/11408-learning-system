@@ -4,6 +4,7 @@ import {
   createDisplacementMapCache,
   createSettledMeasure,
   MAP_SETTLE_DELAY,
+  POINTER_MAP,
   type DisplacementMapParams,
 } from '../displacementMap'
 
@@ -47,6 +48,29 @@ describe('buildDisplacementMap', () => {
     expect(again).toBe(a)
     expect(wider).not.toBe(a)
     expect(build({ ...params, width: 420 })).toBe(wider)
+  })
+
+  it('keeps the clear rim map distinct from the card and the local pointer sample', () => {
+    const build = createDisplacementMapCache()
+    const card = build(params)
+    const pane = build({ ...params, roundedEdge: true })
+    expect(pane).not.toBe(card)
+    expect(build(params)).toBe(card)
+    const svg = decodeURIComponent(pane)
+    // The straight stretch between the corner radii stays neutral on each axis.
+    expect(svg).toContain('offset="0.05" stop-color="#800000"')
+    expect(svg).toContain('offset="0.95" stop-color="#800000"')
+    expect(svg).toContain(`offset="${16 / 48}" stop-color="#000080"`)
+    expect(svg).toContain('fill="#808080"')
+    expect(decodeURIComponent(POINTER_MAP)).not.toMatch(/blur\(|#808080/)
+  })
+
+  it('clamps the radius to half the short side on the selection capsule', () => {
+    const svg = decodeURIComponent(buildDisplacementMap({
+      ...params, width: 136, height: 56, borderRadius: 30, roundedEdge: true,
+    }))
+    expect(svg.match(/offset="0.5" stop-color="#000080"/g)).toHaveLength(2)
+    expect(svg).not.toMatch(/NaN|Infinity|rx="-/)
   })
 })
 

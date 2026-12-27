@@ -4,6 +4,8 @@ An enterprise-grade, AI-native learning system for China's postgraduate
 entrance examination (考研) — built for the **11408** combination:
 **政治 · 英语一 · 数学一 · 408**.
 
+**[项目开发与毕业设计计划报告](docs/roadmap.md)** 是唯一开发计划。后续任务、阶段进度、实验方案和验收记录在同一份报告中维护。
+
 ![Java 22](https://img.shields.io/badge/Java-22-ED8B00?logo=openjdk&logoColor=white)
 ![Spring Boot 4.1](https://img.shields.io/badge/Spring%20Boot-4.1-6DB33F?logo=springboot&logoColor=white)
 ![Vue 3.5](https://img.shields.io/badge/Vue-3.5-4FC08D?logo=vuedotjs&logoColor=white)
@@ -44,7 +46,7 @@ candidate's own answers, sittings and timed hours, and nothing is mocked.
 Domain model: [`docs/product-domain.md`](docs/product-domain.md) ·
 engineering constitution: [`docs/architecture.md`](docs/architecture.md) ·
 AI engine: [`docs/ai-engine.md`](docs/ai-engine.md) ·
-roadmap: [`docs/roadmap.md`](docs/roadmap.md).
+[documentation index](docs/README.md).
 
 ## Repository layout
 

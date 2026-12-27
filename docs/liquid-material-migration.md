@@ -182,11 +182,9 @@ material is a `vue-tsc` error rather than a review comment.
 | `app-float` still drives the philosophy cards | **Not a violation any more** — they are no longer glass, so the constitution's anti-levitation rule does not apply. The stale "floating glass cards" comment was corrected. `--ease-spring` and `app-float` remain traps for *future* glass work (audit R9). |
 | A future surface wanting Regular dialogs | Documented in `liquid-material-system.md` §8: it needs the backdrop contract (P1) first, one shared dialog surface, and a budget renegotiation. |
 
-## 7. Roadmap
+## 7. Historical scope
 
-Unchanged from `docs/liquid-material-system.md` § Roadmap: **P1** adaptivity
-(`--material-backdrop: dark | light`, the real unlock for reach), **P2**
-accessibility (`prefers-reduced-transparency` + one boot-resolved quality tier)
-and press/focus illumination, **P3** transition morphing (a constitution
-amendment, not a task). `docs/phase18-glass-upgrade-plan.md` owns map quality and
-should now land on top of a coherent system rather than underneath two.
+Phase 17.2 deferred backdrop adaptation, accessibility, press and focus
+feedback, transition morphing and map quality. See the [material system](liquid-material-system.md)
+for the decisions that followed and [A4 in the development plan](roadmap.md#a4)
+for current visual acceptance criteria.

@@ -1,8 +1,9 @@
 # Docker
 
-Containerization is a candidate for a future production-readiness phase (not
-yet scheduled — see `docs/architecture.md`'s roadmap and
-`docs/phase7-final-report.md`'s "Recommended Phase 8 scope"):
+Containerization remains unscheduled. See the [project development plan](../docs/roadmap.md#phase-d)
+for deployment and recovery checks.
+
+## Original container options
 
 - `Dockerfile` for `server` (layered Spring Boot image)
 - `Dockerfile` for `web` (static build served by nginx)

@@ -1,6 +1,7 @@
 package com.yuka.learning.ai.controller;
 
 import com.yuka.learning.ai.dto.ConversationDetailResponse;
+import com.yuka.learning.ai.dto.ChatStatusResponse;
 import com.yuka.learning.ai.dto.ConversationSummaryResponse;
 import com.yuka.learning.ai.dto.CreateConversationRequest;
 import com.yuka.learning.ai.dto.SendMessageRequest;
@@ -31,6 +32,11 @@ public class AiChatController {
 
     public AiChatController(AiConversationService conversationService) {
         this.conversationService = conversationService;
+    }
+
+    @GetMapping("/status")
+    public ApiResponse<ChatStatusResponse> status(@AuthenticationPrincipal AuthenticatedUser principal) {
+        return ApiResponse.success(conversationService.status(principal.id()));
     }
 
     @GetMapping

@@ -1,0 +1,141 @@
+{
+  "inputs": {
+    "baseline": "a5-v1",
+    "sourceCommit": "0fb381625950d3cfef1fbe095c6b3118e09fa755",
+    "split": "30f7c893b762cd727d71078a71040b42d9ddca8e89073dd8db4a6c8a24b2c13c",
+    "practiceOrder": [
+      "cs408-os-011",
+      "cs408-os-001",
+      "cs408-os-c021",
+      "cs408-os-c022"
+    ],
+    "rules": "1694c5744174d6ae96147abfbe8e842dcd592c16bf9367d6477bcd6b15bb903f",
+    "blueprint": "901d7091938125691cb6372fdd6a9d153e5fe9d624a7260f10751af5749ce7f4",
+    "syllabus": "a59062526ba48e055a815a8d6fd8aa117abd393ab1039868a595fb99e108faee",
+    "bank": "6d9cf4967d121962a94e93eddf16d1db81b2df0e014cfc533daf8c1d0f3509bf",
+    "questions": 718,
+    "versions": {
+      "core-cs408": 1,
+      "cs408-cn": 1,
+      "cs408-co": 1,
+      "cs408-ds": 1,
+      "cs408-open-cn": 1,
+      "cs408-open-co": 2,
+      "cs408-open-ds": 2,
+      "cs408-open-os": 1,
+      "cs408-os": 2,
+      "gen-cs408-cn": 1,
+      "gen-cs408-co": 1,
+      "gen-cs408-ds": 1,
+      "gen-cs408-os": 1,
+      "core-english1": 2,
+      "sample-english1": 1,
+      "core-math1": 2,
+      "sample-math1": 1,
+      "core-politics": 1,
+      "sample-politics": 1
+    },
+    "development": "f3e3641c19d80543f77146d81c3ff30626a99614552b41586b82e6743341c404",
+    "final": "73edabc87deeb17bd5f3036796604ad66953b34c7ca003a0604c4eb1bcdc8d95"
+  },
+  "outputs": {
+    "alpha": {
+      "attempts": 2,
+      "mistakes": 2,
+      "mastery": 0.17696658389704145,
+      "order": {
+        "cs408": {
+          "size": 121,
+          "digest": "3dae9e1944f56fc40894e500d3c7bbbc11ba06527918c61602c7220ea0b5a6b3",
+          "first": [
+            "cs408.os.process.concepts",
+            "cs408.co.cpu.datapath",
+            "cs408.co.cpu.pipeline"
+          ]
+        },
+        "english1": {
+          "size": 20,
+          "digest": "6434655ce78a9c5213c8cd3aa322608a69a0a620cb430b9b28f8222af064fee7",
+          "first": [
+            "english1.reading.types.detail",
+            "english1.reading.types.inference",
+            "english1.writing.essay.argument"
+          ]
+        },
+        "math1": {
+          "size": 31,
+          "digest": "db6f7e96dc69384e909024cb420eb3753da1d705fdaf058a5104deb4e668650c",
+          "first": [
+            "math1.calculus.derivative.computation",
+            "math1.calculus.derivative.mvt",
+            "math1.calculus.integral.definite"
+          ]
+        },
+        "politics": {
+          "size": 31,
+          "digest": "fea6c8573c524d637925b71b76c4a4a647da6ba1122082ac80d750f06b908dc9",
+          "first": [
+            "politics.current.policy.domestic",
+            "politics.current.policy.international",
+            "politics.mao.thought.formation"
+          ]
+        }
+      },
+      "today": [
+        "english1.reading.types.detail",
+        "cs408.os.process.concepts",
+        "politics.current.policy.domestic"
+      ],
+      "todayDigest": "3c4e1ebb6aff31189f004f11c17ee94a32df37dcf5f364759509ac110ff5e4f8"
+    },
+    "beta": {
+      "attempts": 0,
+      "mistakes": 0,
+      "mastery": null,
+      "order": {
+        "cs408": {
+          "size": 121,
+          "digest": "e9bdfce7da2a953feb87617fc3dbd40c08917e986fa0115e028254fde8b10079",
+          "first": [
+            "cs408.co.cpu.datapath",
+            "cs408.co.cpu.pipeline",
+            "cs408.co.data.fixed"
+          ]
+        },
+        "english1": {
+          "size": 20,
+          "digest": "6434655ce78a9c5213c8cd3aa322608a69a0a620cb430b9b28f8222af064fee7",
+          "first": [
+            "english1.reading.types.detail",
+            "english1.reading.types.inference",
+            "english1.writing.essay.argument"
+          ]
+        },
+        "math1": {
+          "size": 31,
+          "digest": "db6f7e96dc69384e909024cb420eb3753da1d705fdaf058a5104deb4e668650c",
+          "first": [
+            "math1.calculus.derivative.computation",
+            "math1.calculus.derivative.mvt",
+            "math1.calculus.integral.definite"
+          ]
+        },
+        "politics": {
+          "size": 31,
+          "digest": "fea6c8573c524d637925b71b76c4a4a647da6ba1122082ac80d750f06b908dc9",
+          "first": [
+            "politics.current.policy.domestic",
+            "politics.current.policy.international",
+            "politics.mao.thought.formation"
+          ]
+        }
+      },
+      "today": [
+        "english1.reading.types.detail",
+        "politics.current.policy.domestic",
+        "math1.calculus.derivative.computation"
+      ],
+      "todayDigest": "de6d4ef6f32759ca2fbaa0816a11f810a4043e49e49741b15efb89e10d18f164"
+    }
+  }
+}

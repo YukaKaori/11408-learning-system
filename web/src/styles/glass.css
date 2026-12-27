@@ -43,24 +43,23 @@
   initial-value: 0;
 }
 
-/* The same highlight on the login lens and the two study indicators.
-   The latter ride on the existing pane without a second backdrop filter. */
-html:not([data-glass-tier='dense']) .login-stage .glass-surface.dock-lens,
+/* Define the selection by its lit lip and contact shadow. The middle stays
+   transparent so that wallpaper detail continues through the lens. */
+html:not([data-glass-tier='dense']) .login-stage .glass-surface.glass-surface--clear.dock-lens,
 html:not([data-glass-tier='dense']) .arc-navigation .rail-indicator,
+html:not([data-glass-tier='dense']) .arc-navigation .control-chip.active,
 html:not([data-glass-tier='dense']) .arc-navigation .dock-indicator {
-  background: linear-gradient(
-    155deg,
-    light-dark(rgb(255 255 255 / 72%), rgb(255 255 255 / 20%)),
-    light-dark(rgb(255 255 255 / 40%), rgb(255 255 255 / 9%))
-  );
+  background: transparent;
   box-shadow:
-    0 1px 2px color-mix(in srgb, var(--landing-ink) 6%, transparent),
-    0 4px 12px -5px color-mix(in srgb, var(--landing-ink) 22%, transparent);
+    inset 0 1px 0 light-dark(rgb(255 255 255 / 80%), rgb(255 255 255 / 38%)),
+    inset 0 -1px 2px color-mix(in srgb, var(--landing-ink) 12%, transparent),
+    0 1px 3px color-mix(in srgb, var(--landing-ink) 12%, transparent),
+    0 5px 12px -5px color-mix(in srgb, var(--landing-ink) 24%, transparent);
 }
 
 html:not([data-glass-tier='dense']) .arc-navigation :is(.rail-indicator, .dock-indicator) {
   border-radius: var(--radius-full);
-  outline: 1px solid light-dark(color-mix(in srgb, white 72%, transparent), color-mix(in srgb, white 23%, transparent));
+  outline: 1px solid light-dark(color-mix(in srgb, white 62%, transparent), color-mix(in srgb, white 23%, transparent));
   outline-offset: -1px;
 }
 
@@ -77,7 +76,7 @@ html:not([data-glass-tier='dense']) .arc-navigation :is(.rail-indicator, .dock-i
 }
 
 .study-glass[data-study='rail'] .nav-item:hover {
-  background: color-mix(in oklch, var(--color-surface) 34%, transparent);
+  background: color-mix(in oklch, var(--color-surface) 18%, transparent);
 }
 
 html:not([data-glass-tier='dense']) .study-glass[data-study='rail'] .nav-item:is(.router-link-active, .in-section) {
@@ -89,15 +88,37 @@ html:not([data-glass-tier='dense']) .study-glass[data-study='rail'] .nav-item:is
 
 html:not([data-glass-tier='dense']) .app-dock .dock-item.is-active .dock-item__label {
   font-weight: 600;
+  text-shadow:
+    0 0 2px var(--on-glass-halo-near),
+    0 1px 4px var(--on-glass-halo);
+}
+
+/* Keep small strokes distinct where a bright page edge crosses a label. */
+html:not([data-glass-tier='dense']) .landing-dock .dock-item {
+  text-shadow:
+    0 0 2px light-dark(rgb(255 255 255 / 94%), rgb(0 0 0 / 82%)),
+    0 1px 5px var(--on-glass-halo),
+    0 0 10px var(--on-glass-halo);
 }
 
 .study-glass[data-study='rail'] :is(.control-group, .user-row) {
-  background: color-mix(in oklch, var(--color-primary) 7%, transparent);
+  background: color-mix(in oklch, var(--color-primary) 5%, transparent);
   border-radius: var(--radius-lg);
 }
 
 .study-glass[data-study='rail'] .control-chip {
   border-radius: calc(var(--radius-lg) - 2px);
+}
+
+html:not([data-glass-tier='dense']) .arc-navigation .control-chip.active {
+  background: linear-gradient(
+    152deg,
+    light-dark(rgb(255 255 255 / 22%), rgb(255 255 255 / 14%)),
+    transparent 48%,
+    light-dark(rgb(255 255 255 / 10%), rgb(255 255 255 / 7%))
+  );
+  color: var(--color-text);
+  font-weight: 600;
 }
 
 .study-glass[data-study='companion'] .companion-icon {

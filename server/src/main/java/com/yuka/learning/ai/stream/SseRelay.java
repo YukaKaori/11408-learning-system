@@ -13,27 +13,17 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Future;
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 
-/**
- * Drives one {@link AiProvider#chat} call on a virtual thread and relays
- * tokens to the browser as SSE events. This is the only place that touches
- * {@link SseEmitter} — {@code AiConversationService} deals in plain text.
- * <p>
- * Cancellation: a client abort makes the servlet container fail the next
- * {@code emitter.send}, which cancels the backing {@link Future} and
- * interrupts the provider thread. The provider notices the interrupt between
- * reads of the upstream stream (see {@code DeepSeekProvider}) — a stalled
- * connection with no further chunks won't unblock instantly, which is an
- * accepted tradeoff rather than reaching for lower-level socket control.
- */
+/** One terminal outcome per stream. Persist before the browser can observe completion. */
 @Slf4j
 @Component
 public class SseRelay {
 
-    private static final Duration EMITTER_TIMEOUT = Duration.ofMinutes(5);
-
+    // Leave time for persistence and transport before the client's 65 s idle / 270 s total limits.
+    static final Duration IDLE_LIMIT = Duration.ofSeconds(55);
+    static final Duration TOTAL_LIMIT = Duration.ofSeconds(240);
     private final AiProvider aiProvider;
     private final ExecutorService streamingExecutor;
 
@@ -43,59 +33,144 @@ public class SseRelay {
     }
 
     public SseEmitter stream(ChatRequest request, RelayCallback callback) {
-        SseEmitter emitter = new SseEmitter(EMITTER_TIMEOUT.toMillis());
-        AtomicReference<Future<?>> futureRef = new AtomicReference<>();
-        StringBuilder full = new StringBuilder();
+        Exchange exchange = new Exchange(request, callback);
+        exchange.start();
+        return exchange.emitter;
+    }
 
-        Future<?> future = streamingExecutor.submit(() -> aiProvider.chat(request, new ChatStreamListener() {
-            @Override
-            public void onToken(String delta) {
-                full.append(delta);
-                try {
-                    emitter.send(SseEmitter.event().name("token").data(delta));
-                } catch (IOException | IllegalStateException ex) {
-                    Future<?> current = futureRef.get();
-                    if (current != null) {
-                        current.cancel(true);
-                    }
-                }
-            }
-
-            @Override
-            public void onComplete(String finishReason) {
-                boolean cancelled = "cancelled".equals(finishReason);
-                completeEmitter(emitter, "done", finishReason);
-                callback.onFinished(full.toString(), cancelled);
-            }
-
-            @Override
-            public void onError(Throwable error) {
-                BusinessException businessException = error instanceof BusinessException be
-                        ? be
-                        : new BusinessException(AiErrorCode.STREAM_INTERRUPTED);
-                completeEmitter(emitter, "error",
-                        ApiResponse.failure(businessException.getErrorCode(), businessException.getMessage()));
-                log.warn("AI stream failed after {} chars", full.length(), error);
-                callback.onFailed(full.toString(), error);
-            }
-        }));
-        futureRef.set(future);
-
-        emitter.onTimeout(() -> future.cancel(true));
-        emitter.onError(ex -> future.cancel(true));
+    /** Re-send the durable result without another model call or database write. */
+    public SseEmitter replay(String text, Integer issue) {
+        SseEmitter emitter = new SseEmitter(10_000L);
+        if (!text.isBlank()) send(emitter, "token", text);
+        if (issue == null) {
+            send(emitter, "done", "stop");
+        } else {
+            send(emitter, "error", new ApiResponse<Void>(issue, "AI reply unavailable", null, System.currentTimeMillis()));
+        }
+        emitter.complete();
         return emitter;
     }
 
-    private static void completeEmitter(SseEmitter emitter, String eventName, Object data) {
+    private static boolean send(SseEmitter emitter, String name, Object data) {
         try {
-            emitter.send(SseEmitter.event().name(eventName).data(data));
-        } catch (IOException | IllegalStateException ignored) {
-            // Client already gone — nothing left to notify.
+            emitter.send(SseEmitter.event().name(name).data(data));
+            return true;
+        } catch (IOException | IllegalStateException disconnected) {
+            return false;
         }
-        try {
+    }
+
+    private final class Exchange implements ChatStreamListener {
+        private final SseEmitter emitter = new SseEmitter(Duration.ofSeconds(255).toMillis());
+        private final ChatRequest request;
+        private final RelayCallback callback;
+        private final StringBuilder text = new StringBuilder();
+        private final long started = System.nanoTime();
+        private long lastText = started;
+        private long firstMs = -1;
+        private boolean ended;
+        private final FutureTask<Void> generation;
+        private final FutureTask<Void> watchdog;
+
+        Exchange(ChatRequest request, RelayCallback callback) {
+            this.request = request;
+            this.callback = callback;
+            generation = new FutureTask<>(() -> {
+                try {
+                    aiProvider.chat(request, this);
+                } catch (RuntimeException ex) {
+                    onError(ex);
+                }
+            }, null);
+            watchdog = new FutureTask<>(this::monitor, null);
+        }
+
+        void start() {
+            emitter.onTimeout(() -> abort(true));
+            emitter.onError(ex -> abort(false));
+            emitter.onCompletion(() -> abort(false));
+            streamingExecutor.execute(watchdog);
+            streamingExecutor.execute(generation);
+        }
+
+        // A comment flush detects a closed tab even while the model is silent.
+        private void monitor() {
+            try {
+                while (!Thread.currentThread().isInterrupted()) {
+                    Thread.sleep(5000);
+                    synchronized (this) {
+                        if (ended) return;
+                        long now = System.nanoTime();
+                        if (now - started >= TOTAL_LIMIT.toNanos() || now - lastText >= IDLE_LIMIT.toNanos()) {
+                            abort(true);
+                            return;
+                        }
+                        emitter.send(SseEmitter.event().comment("alive"));
+                    }
+                }
+            } catch (InterruptedException stopped) {
+                Thread.currentThread().interrupt();
+            } catch (IOException | IllegalStateException disconnected) {
+                abort(false);
+            }
+        }
+
+        private synchronized void abort(boolean timedOut) {
+            if (ended) return;
+            generation.cancel(true);
+            if (timedOut) onError(new BusinessException(AiErrorCode.PROVIDER_TIMEOUT));
+            else onComplete("cancelled");
+        }
+
+        @Override
+        public synchronized void onToken(String delta) {
+            if (ended) return;
+            if (!delta.isBlank()) {
+                lastText = System.nanoTime();
+                if (firstMs < 0) firstMs = TimeUnit.NANOSECONDS.toMillis(lastText - started);
+            }
+            text.append(delta);
+            if (!send(emitter, "token", delta)) abort(false);
+        }
+
+        @Override
+        public synchronized void onComplete(String reason) {
+            if (ended) return;
+            boolean cancelled = "cancelled".equals(reason);
+            if (!cancelled && (!"stop".equals(reason) || firstMs < 0)) {
+                onError(new BusinessException(AiErrorCode.STREAM_INTERRUPTED));
+                return;
+            }
+            finish(cancelled ? AiErrorCode.REPLY_CANCELLED : null);
+        }
+
+        @Override
+        public synchronized void onError(Throwable error) {
+            if (ended) return;
+            finish(error instanceof BusinessException ex && ex.getErrorCode() instanceof AiErrorCode code
+                    ? code : AiErrorCode.STREAM_INTERRUPTED);
+        }
+
+        private void finish(AiErrorCode issue) {
+            ended = true;
+            // Do not interrupt a persistence callback running on the watchdog itself.
+            watchdog.cancel(false);
+            try {
+                if (issue == null || issue == AiErrorCode.REPLY_CANCELLED) {
+                    callback.onFinished(text.toString(), issue != null);
+                } else {
+                    callback.onFailed(text.toString(), new BusinessException(issue));
+                }
+            } catch (RuntimeException persistenceFailure) {
+                log.error("AI trace={} failed to store reply", request.trace());
+                issue = AiErrorCode.STREAM_INTERRUPTED;
+            }
+            log.info("AI trace={} firstMs={} totalMs={} result={}", request.trace(), firstMs,
+                    TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started), issue == null ? 0 : issue.code());
+            if (issue == null) send(emitter, "done", "stop");
+            else if (issue == AiErrorCode.REPLY_CANCELLED) send(emitter, "done", "cancelled");
+            else send(emitter, "error", ApiResponse.failure(issue));
             emitter.complete();
-        } catch (IllegalStateException ignored) {
-            // Already completed by a timeout/error callback racing this one.
         }
     }
 }

@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.context.RequestAttributeSecurityContextRepository;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -32,9 +33,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private static final String BEARER_PREFIX = "Bearer ";
 
     private final TokenService tokenService;
+    private final RequestAttributeSecurityContextRepository requestSecurityContext;
 
-    public JwtAuthenticationFilter(TokenService tokenService) {
+    public JwtAuthenticationFilter(TokenService tokenService, RequestAttributeSecurityContextRepository requestSecurityContext) {
         this.tokenService = tokenService;
+        this.requestSecurityContext = requestSecurityContext;
     }
 
     @Override
@@ -50,7 +53,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                         new AuthenticatedUser(claims.userId(), claims.username()),
                         null,
                         List.of());
-                SecurityContextHolder.getContext().setAuthentication(authentication);
+                // SSE completion dispatches the same request on a different thread.
+                // Preserve this request's verified identity without creating an HTTP session.
+                var context = SecurityContextHolder.createEmptyContext();
+                context.setAuthentication(authentication);
+                SecurityContextHolder.setContext(context);
+                requestSecurityContext.saveContext(context, request, response);
             } catch (BusinessException ex) {
                 SecurityContextHolder.clearContext();
                 request.setAttribute(TOKEN_ERROR_ATTRIBUTE, ex);

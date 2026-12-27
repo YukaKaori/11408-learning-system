@@ -137,6 +137,10 @@ public final class PackValidator {
         for (ContentPack pack : packs) {
             for (ContentPack.Item item : pack.questionsOrEmpty()) {
                 String where = where(pack, "question", item.key());
+                if (item.key() != null && item.key().startsWith("eval-")) {
+                    errors.add(where + ": eval- keys are reserved for isolated assessments");
+                    continue;
+                }
                 if (!claimKey(item.key(), "question in " + pack.pack(), keys, where, errors)) {
                     continue;
                 }

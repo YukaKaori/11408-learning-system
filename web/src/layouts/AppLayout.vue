@@ -11,6 +11,7 @@ import GlassDock, { type DockItem } from '@/components/experience/GlassDock.vue'
 import type { IconName } from '@/components'
 import type { MaterialBackdrop } from '@/components/experience/materials'
 import { useScrollEdge } from '@/composables/useScrollEdge'
+import { useNavigationPreview } from '@/composables/useNavigationPreview'
 import { useAppStore } from '@/stores/app'
 import { useFocusStore } from '@/stores/focus'
 
@@ -22,6 +23,7 @@ const focusStore = useFocusStore()
 const route = useRoute()
 const companionVisible = computed(() => route.name !== 'ai-tutor' && appStore.showCompanion)
 const router = useRouter()
+const pending = useNavigationPreview(router)
 const { t } = useI18n()
 
 // The shell's declared backdrop (Phase B4, `environment.md` E5): here the
@@ -172,7 +174,7 @@ watch(mobileNavOpen, (open, wasOpen) => {
     <div class="body">
       <aside v-if="!isCompact" class="sidebar-static arc-navigation" :class="{ collapsed: appStore.sidebarCollapsed }">
         <StudyGlass kind="rail">
-          <AppSidebar rail />
+          <AppSidebar rail :pending-path="pending?.path" />
         </StudyGlass>
       </aside>
 
@@ -204,6 +206,7 @@ watch(mobileNavOpen, (open, wasOpen) => {
         layout="stacked"
         :items="dockItems"
         :active="markedDockKey"
+        :preview="pending && MARKED_BY_ROUTE[String(pending.name)]"
         :label="t('nav.dock.label')"
         :current-title="t('nav.dock.current')"
         @navigate="onDockNavigate"

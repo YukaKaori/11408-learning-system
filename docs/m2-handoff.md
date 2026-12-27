@@ -1,9 +1,9 @@
 # M2 handoff — Question Bank & Timed Papers
 
 **State on 2026-10-16: complete and verified; nothing committed.** The work
-sits in the working tree on top of `006825d` (M0 + M1). Plan of record:
-[`m2-plan.md`](m2-plan.md); binding decisions: [`architecture.md`](architecture.md)
-§ M2; content authoring: [`content/README.md`](../content/README.md).
+sits in the working tree on top of `006825d` (M0 + M1). See the M2 decisions in
+[`architecture.md`](architecture.md), the [authoring guide](../content/README.md)
+and the [current development plan](roadmap.md).
 
 ## What M2 is
 

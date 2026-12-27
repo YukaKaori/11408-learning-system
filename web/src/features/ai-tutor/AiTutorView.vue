@@ -18,8 +18,11 @@ import KnowledgePicker from '@/features/syllabus/components/KnowledgePicker.vue'
 import { paperAccentColor } from '@/features/syllabus/papers'
 import { subjectOfCode } from '@/features/syllabus/syllabusIndex'
 import { chatIssue, ServerSseChatProvider, type ChatProvider } from './provider'
-import type { ChatMessage, Conversation } from './types'
+import type { Conversation } from './types'
 import XiaotuanAvatar from './XiaotuanAvatar.vue'
+import ChatServiceStatus from './ChatServiceStatus.vue'
+import ChatReplyIssue from './ChatReplyIssue.vue'
+import { beginTurn, canRetry, restoreMessage } from './chatTurn'
 
 const { t, d } = useI18n()
 const route = useRoute()
@@ -91,13 +94,8 @@ async function loadDetail(id: string) {
     const detail = await getConversation(id)
     conversation.title = detail.title
     conversation.nodeCode = detail.nodeCode ?? undefined
-    conversation.messages = detail.messages.map((message) => ({
-      id: message.id,
-      role: message.role === 'assistant' ? 'assistant' : 'user',
-      content: message.content,
-      issue: message.truncated ? 'companion.interrupted' : undefined,
-      createdAt: message.createdAt,
-    }))
+    conversation.messages = detail.messages.map(message => restoreMessage(message, detail.nodeCode ?? ''))
+    if (activeId.value === id) await scrollToEnd()
   } catch (error) {
     loadedDetail.delete(id)
     console.error(error)
@@ -153,14 +151,16 @@ async function scrollToEnd() {
 
 watch(active, scrollToEnd)
 
-async function send() {
-  const content = draft.value.trim()
+async function send(retry = false) {
+  const previous = active.value?.messages ?? []
+  if (retry && !canRetry(previous)) return
+  const content = retry ? previous.at(-2)!.content : draft.value.trim()
   if (!content || busy.value) return
   busy.value = true
   stopRequested = false
   sendIssue.value = ''
-  const node = selectedNodeCode.value
-  draft.value = ''
+  const node = retry ? previous.at(-1)?.scope : selectedNodeCode.value
+  if (!retry) draft.value = ''
 
   let conversation = active.value
   let isNewConversation = false
@@ -196,24 +196,10 @@ async function send() {
     isNewConversation = true
   }
 
-  conversation.messages.push({
-    id: `local-${Date.now()}`,
-    role: 'user',
-    content,
-    createdAt: Date.now(),
-  })
+  const { reply, append } = beginTurn(conversation.messages, content, node ?? '', retry)
   conversation.updatedAt = Date.now()
   await scrollToEnd()
 
-  // Mutate the proxy while tokens arrive so text and avatar update together.
-  const reply = reactive<ChatMessage>({
-    id: `local-${Date.now() + 1}`,
-    role: 'assistant',
-    content: '',
-    createdAt: Date.now(),
-    streaming: true,
-  })
-  conversation.messages.push(reply)
   if (disposed) return
   if (stopRequested) {
     reply.streaming = false
@@ -229,7 +215,7 @@ async function send() {
   activeProvider = provider
   try {
     for await (const chunk of provider.streamReply(conversation.messages)) {
-      reply.content += chunk
+      append(chunk)
       await scrollToEnd()
     }
   } catch (error) {
@@ -403,7 +389,7 @@ async function confirmDelete() {
 
         <template v-else>
           <div
-            v-for="message in active.messages"
+            v-for="(message, index) in active.messages"
             :key="message.id"
             class="message"
             :class="message.role"
@@ -428,9 +414,16 @@ async function confirmDelete() {
                   {{ t('aiTutor.streaming') }}
                 </span>
                 <template v-else>
-                  <RichText :source="message.content" />
+                  <RichText v-if="message.content" :source="message.content" />
                   <span v-if="message.streaming" class="caret"></span>
-                  <p v-if="message.issue" role="status">{{ t(message.issue) }}</p>
+                  <ChatReplyIssue
+                    v-if="message.issue"
+                    :message="message"
+                    :retryable="!busy && index === active.messages.length - 1 && canRetry(active.messages)"
+                    :editable="!busy && !draft && active.messages[index - 1]?.role === 'user'"
+                    @retry="send(true)"
+                    @edit="draft = active.messages[index - 1]?.content ?? ''"
+                  />
                 </template>
               </div>
               <div v-else class="message-content">{{ message.content }}</div>
@@ -442,6 +435,7 @@ async function confirmDelete() {
       <div class="composer">
         <p v-if="sendIssue" role="alert">{{ t(sendIssue) }}</p>
         <div class="composer-context">
+          <ChatServiceStatus :busy="busy" />
           <KnowledgePicker
             v-model="selectedNodeCode"
             size="small"
@@ -485,7 +479,7 @@ async function confirmDelete() {
               icon-left="send"
               :disabled="!draft.trim()"
               :aria-label="t('aiTutor.input.send')"
-              @click="send"
+              @click="send()"
             />
           </div>
         </div>
@@ -787,7 +781,10 @@ async function confirmDelete() {
 
 .composer-context {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: space-between;
   max-width: 760px;
   margin: 0 auto var(--space-2);
 }

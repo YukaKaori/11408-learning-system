@@ -20,6 +20,8 @@
  */
 
 export interface DisplacementMapParams {
+  /** Encode an inward bend at the edge of a clear, rounded pane. */
+  roundedEdge?: boolean
   width: number
   height: number
   borderRadius: number
@@ -39,6 +41,7 @@ export function createDisplacementMapCache() {
   const cache = new Map<string, string>()
   return function build(params: DisplacementMapParams): string {
     const key = [
+      params.roundedEdge,
       params.width,
       params.height,
       params.borderRadius,
@@ -61,8 +64,49 @@ export function createDisplacementMapCache() {
   }
 }
 
-/** The procedural map, unchanged from the Phase 9 primitive. */
+/** A straight edge bends in one direction, a corner in both. The red and
+ * blue ramps only extend across the corner radius. Mid-grey is a neutral
+ * displacement, so detail at the centre of the glass stays in register. */
+function directionalMap(width: number, height: number, radius: number, core = ''): string {
+  const ramp = (id: string, dimension: number, vertical: boolean) => {
+    const start = radius / dimension
+    const end = vertical ? 'x2="0" y2="1"' : 'x2="1" y2="0"'
+    const mid = vertical ? '#000080' : '#800000'
+    return `<linearGradient id="${id}" x1="0" y1="0" ${end}>
+      <stop stop-color="black"/>
+      <stop offset="${start}" stop-color="${mid}"/>
+      <stop offset="${1 - start}" stop-color="${mid}"/>
+      <stop offset="1" stop-color="${vertical ? 'blue' : 'red'}"/>
+    </linearGradient>`
+  }
+  const size = `width="${width}" height="${height}"`
+  const svg = `<svg viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
+    <defs>
+      ${ramp('x', width, false)}
+      ${ramp('y', height, true)}
+    </defs>
+    <rect ${size} fill="url(#x)"/>
+    <rect ${size} fill="url(#y)" style="mix-blend-mode:screen"/>
+    ${core}
+  </svg>`
+  return `data:image/svg+xml,${encodeURIComponent(svg)}`
+}
+
+// A fixed, continuous ramp for a slight magnification under the highlight.
+// Only its masked element moves. No new map or filter per pointer event.
+export const POINTER_MAP = directionalMap(1, 1, 0.5)
+
+function roundedEdgeMap(p: DisplacementMapParams): string {
+  const shortSide = Math.min(p.width, p.height)
+  const radius = Math.min(p.borderRadius, shortSide / 2)
+  const inset = Math.min(6, radius, shortSide * p.borderWidth / 2)
+  const core = `<rect x="${inset}" y="${inset}" width="${p.width - inset * 2}" height="${p.height - inset * 2}"
+    rx="${radius - inset}" fill="#808080" opacity="${p.opacity}" style="filter:blur(${p.blur}px)"/>`
+  return directionalMap(p.width, p.height, radius, core)
+}
+
 export function buildDisplacementMap(p: DisplacementMapParams): string {
+  if (p.roundedEdge) return roundedEdgeMap(p)
   const edgeSize = Math.min(p.width, p.height) * (p.borderWidth * 0.5)
   const svgContent = `
     <svg viewBox="0 0 ${p.width} ${p.height}" xmlns="http://www.w3.org/2000/svg">

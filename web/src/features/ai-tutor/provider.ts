@@ -38,6 +38,10 @@ const issueKeys: Record<number, string> = {
   190008: 'long',
   190010: 'missing',
   190011: 'missing',
+  190012: 'pending',
+  190013: 'conflict',
+  190014: 'stopped',
+  190015: 'exam',
   429: 'limited',
   504: 'timeout',
   401: 'session',
@@ -60,7 +64,7 @@ export class ServerSseChatProvider implements ChatProvider {
 
   constructor(
     private readonly conversationId: string,
-    private readonly context: Omit<SendMessagePayload, 'content'> = {},
+    private readonly context: Pick<SendMessagePayload, 'nodeCode'> = {},
   ) {}
 
   cancel() {
@@ -69,10 +73,15 @@ export class ServerSseChatProvider implements ChatProvider {
 
   async *streamReply(history: ChatMessage[]): AsyncGenerator<string, void, undefined> {
     const lastUserMessage = [...history].reverse().find((message) => message.role === 'user')
-    if (!lastUserMessage) return
+    const reply = history.at(-1)
+    if (!lastUserMessage?.requestId || !reply?.attempt || reply.requestId !== lastUserMessage.requestId) {
+      throw new AiStreamError(190013, 'Missing chat turn')
+    }
 
     const payload: SendMessagePayload = {
       content: lastUserMessage.content,
+      requestId: lastUserMessage.requestId,
+      attempt: reply.attempt,
       nodeCode: this.context.nodeCode,
     }
 
@@ -106,7 +115,7 @@ export class ServerSseChatProvider implements ChatProvider {
           throw parseStreamError(event.data)
         } else if (event.event === 'done') {
           if (event.data === 'cancelled') throw new DOMException('Cancelled', 'AbortError')
-          if (!received || event.data === 'length') break
+          if (!received || event.data !== 'stop') break
           return
         }
       }

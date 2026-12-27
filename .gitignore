@@ -20,6 +20,9 @@ coverage/
 .env.local
 .env.*.local
 
+# Unreleased final evaluation material must stay outside both Git and the app.
+/.a5-private/
+
 # --- OS ---
 .DS_Store
 Thumbs.db

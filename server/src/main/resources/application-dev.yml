@@ -17,4 +17,5 @@ app:
 
 mybatis-plus:
   configuration:
-    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    # SQL parameters and result rows can contain complete notes and chat messages.
+    log-impl: org.apache.ibatis.logging.nologging.NoLoggingImpl

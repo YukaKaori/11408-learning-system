@@ -59,7 +59,8 @@ public class DeepSeekProvider implements AiProvider {
     @Override
     public boolean isConfigured() {
         return config != null && config.apiKey() != null && !config.apiKey().isBlank()
-                && config.baseUrl() != null && !config.baseUrl().isBlank();
+                && config.baseUrl() != null && !config.baseUrl().isBlank()
+                && config.model() != null && !config.model().isBlank();
     }
 
     @Override
@@ -75,14 +76,14 @@ public class DeepSeekProvider implements AiProvider {
                 return;
             }
             try {
-                attemptOnce(wire, listener);
+                attemptOnce(wire, listener, request.trace());
                 return;
             } catch (PreStreamFailure failure) {
                 if (!failure.retryable || attempt == MAX_ATTEMPTS) {
                     listener.onError(failure.toBusinessException());
                     return;
                 }
-                log.warn("DeepSeek attempt {}/{} failed, retrying: {}", attempt, MAX_ATTEMPTS, failure.getMessage());
+                log.warn("AI trace={} upstreamAttempt={} retry code={}", request.trace(), attempt, failure.code.code());
                 sleepBackoff(attempt);
             } catch (MidStreamFailure failure) {
                 listener.onError(failure.toBusinessException());
@@ -91,7 +92,7 @@ public class DeepSeekProvider implements AiProvider {
         }
     }
 
-    private void attemptOnce(DeepSeekChatRequest wire, ChatStreamListener listener) {
+    private void attemptOnce(DeepSeekChatRequest wire, ChatStreamListener listener, String trace) {
         boolean[] emittedAny = {false};
         try {
             restClient.post()
@@ -100,8 +101,10 @@ public class DeepSeekProvider implements AiProvider {
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(wire)
                     .exchange((clientRequest, clientResponse) -> {
+                        int status = clientResponse.getStatusCode().value();
+                        log.info("AI trace={} upstreamStatus={}", trace, status);
                         if (!clientResponse.getStatusCode().is2xxSuccessful()) {
-                            throw httpStatusFailure(clientResponse.getStatusCode().value(), clientResponse.getBody());
+                            throw httpStatusFailure(status);
                         }
                         readStream(clientResponse.getBody(), listener, emittedAny);
                         return null;
@@ -115,7 +118,7 @@ public class DeepSeekProvider implements AiProvider {
             boolean timeout = isTimeout(ex);
             throw new PreStreamFailure(
                     timeout ? AiErrorCode.PROVIDER_TIMEOUT : AiErrorCode.PROVIDER_UNAVAILABLE,
-                    "DeepSeek request failed: " + ex.getMessage(), true, ex);
+                    "DeepSeek request failed", true, ex);
         }
     }
 
@@ -139,8 +142,7 @@ public class DeepSeekProvider implements AiProvider {
                 try {
                     chunk = objectMapper.readValue(payload, DeepSeekChunk.class);
                 } catch (Exception parseEx) {
-                    log.warn("Failed to parse DeepSeek chunk, skipping: {}", payload);
-                    continue;
+                    throw new MidStreamFailure(AiErrorCode.STREAM_INTERRUPTED, "Malformed model stream", parseEx);
                 }
                 String delta = chunk.firstDeltaContent();
                 if (delta != null && !delta.isEmpty()) {
@@ -153,18 +155,16 @@ public class DeepSeekProvider implements AiProvider {
                     return;
                 }
             }
-            // Body closed without an explicit [DONE]/finish_reason — treat as a normal end.
-            listener.onComplete("stop");
+            throw new MidStreamFailure(AiErrorCode.STREAM_INTERRUPTED, "Missing stream terminator", null);
         }
     }
 
-    private PreStreamFailure httpStatusFailure(int status, InputStream errorBody) {
-        String body = readSafely(errorBody);
-        log.warn("DeepSeek returned HTTP {}: {}", status, truncate(body));
+    private PreStreamFailure httpStatusFailure(int status) {
         AiErrorCode code = switch (status) {
             case 401, 403 -> AiErrorCode.PROVIDER_AUTH_FAILED;
             case 429 -> AiErrorCode.RATE_LIMITED;
             case 402 -> AiErrorCode.QUOTA_EXCEEDED;
+            case 408, 504 -> AiErrorCode.PROVIDER_TIMEOUT;
             case 400, 404 -> AiErrorCode.INVALID_MODEL;
             default -> AiErrorCode.PROVIDER_UNAVAILABLE;
         };
@@ -187,18 +187,6 @@ public class DeepSeekProvider implements AiProvider {
             }
         }
         return false;
-    }
-
-    private static String readSafely(InputStream in) {
-        try {
-            return new String(in.readAllBytes(), StandardCharsets.UTF_8);
-        } catch (IOException ex) {
-            return "";
-        }
-    }
-
-    private static String truncate(String text) {
-        return text.length() > 500 ? text.substring(0, 500) + "…" : text;
     }
 
     private static void sleepBackoff(int attempt) {

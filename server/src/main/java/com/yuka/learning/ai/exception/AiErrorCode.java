@@ -22,7 +22,11 @@ public enum AiErrorCode implements ErrorCode {
     CONTEXT_TOO_LARGE(190008, "Learning context is too large for the model", HttpStatus.BAD_REQUEST),
     GENERATION_PARSE_FAILED(190009, "AI generation output could not be parsed", HttpStatus.INTERNAL_SERVER_ERROR),
     CONVERSATION_NOT_FOUND(190010, "Conversation not found", HttpStatus.NOT_FOUND),
-    CONVERSATION_ACCESS_DENIED(190011, "Conversation does not belong to the current user", HttpStatus.FORBIDDEN);
+    CONVERSATION_ACCESS_DENIED(190011, "Conversation does not belong to the current user", HttpStatus.FORBIDDEN),
+    REPLY_PENDING(190012, "Reply is still being generated", HttpStatus.CONFLICT),
+    TURN_CONFLICT(190013, "Refresh the conversation before retrying", HttpStatus.CONFLICT),
+    REPLY_CANCELLED(190014, "Generation stopped", HttpStatus.CONFLICT),
+    EXAM_IN_PROGRESS(190015, "Assistant unavailable during an exam", HttpStatus.FORBIDDEN);
 
     private final int code;
     private final String message;

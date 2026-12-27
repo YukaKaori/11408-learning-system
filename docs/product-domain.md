@@ -185,11 +185,8 @@ On compact screens the dock carries the practice loop — **今日 · 考纲 · 
   surfaces; the Liquid Material budget is unchanged by the transformation.
 - **Every string is localized** (zh-CN primary, en-US mirrored key for key).
 
-## Not built yet
+## Delivery status
 
-A question bank at real scale for 政治、英语一 and 数学一 (they have exactly one
-whole paper of content each — original samples that prove the formats; 408 has
-five), licensed past papers, figures in questions, retrieval-grounded AI with
-citations, AI-assisted scoring of essays, translations and analysis answers,
-file upload, registration and password reset. Order and rationale:
-[`roadmap.md`](roadmap.md).
+See the [question bank coverage](../content/COVERAGE.md) for current content
+depth and the [project development plan](roadmap.md) for scope, order and
+acceptance criteria.

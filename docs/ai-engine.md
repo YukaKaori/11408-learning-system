@@ -525,7 +525,10 @@ a local Ollama model) means:
 Nothing in `context/`, `prompt/`, `stream/`, either service, either
 controller, or any frontend file changes — that's the point of the seam.
 
-## What the next phase finds waiting for it
+## Historical Phase 6 follow-up notes
+
+These notes describe the old subject model. Use the [development plan](roadmap.md)
+for Xiaotuan's current status, model verification (A1) and source retrieval (B2).
 
 - ~~Real Subject/Task CRUD … `subjectId`-based context lookup~~ — **done in
   Phase 7**: `LearningContextService` resolves subjects server-side and
